@@ -63,6 +63,8 @@ struct HowFunc {
     char    *iter_var;
     Node    *fr_start;
     Node    *fr_stop;
+    Node    *fr_iter;       /* for-each iterable expression (NULL for ranges) */
+    char    *val_var;       /* for-each (k, v in xs): name bound to the value */
     int      refcount;
     int      gc_mark;
     struct HowFunc *gc_next;
@@ -245,12 +247,18 @@ void    list_push(HowList *l, Value *v);
 
 char   *val_repr(Value *v);
 int     how_truthy(Value *v);
+void    how_format_num(char *buf, size_t n, double d);
 int     how_eq(Value *a, Value *b);
 
 /* ── GC functions (defined in gc.c) ─────────────────────────────────────── */
 
 void    gc_collect(Env *root_env);
 void    gc_clear_root_stacks(void);
+void    gc_root_depth(int *values, int *envs);
+void    gc_root_restore(int values, int envs);
+/* Raise `err` (ownership transferred) as a catchable error from inside a
+   builtin; if nothing catches it, exits with "<context>: <err>". */
+void    how_raise_value(Value *err, const char *context) __attribute__((noreturn));
 
 /* ── Evaluator internals (defined in runtime.c) ─────────────────────────── */
 
@@ -258,6 +266,10 @@ Value  *eval(Node *node, Env *env, Signal *sig);
 void    run_branches(NodeList *branches, Env *env, Signal *sig);
 void    run_loop(HowFunc *fn, Signal *sig);
 Value  *run_parallel_loop(HowFunc *fn, Signal *sig);
+/* for-each helpers shared by call.c (sequential) and parallel.c */
+HowMap *foreach_prepare(Value *it, char ***keys_out, int *nkeys_out, int line);
+int     foreach_item(Value *it, HowMap *keyed, char **keys, int nkeys, int i,
+                     Value **key_out, Value **val_out, Signal *sig, int line);
 Value  *instantiate_class(HowClass *cls, Value **args, const char **arg_names, int argc, Signal *sig, int line);
 Value  *eval_call_val(Value *callee, Value **args, const char **arg_names, int argc, Signal *sig, int line);
 void    exec_body(Node *body, Env *env, Signal *sig);

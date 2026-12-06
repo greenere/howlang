@@ -260,6 +260,7 @@ void repl(Env *env) {
 
         /* Run with graceful error recovery */
         how_repl_begin();
+        how_catch_reset();   /* a previous error may have unwound past catch frames */
         if (setjmp(*how_repl_jmpbuf()) == 0) {
             how_run_source("<repl>", runbuf, env);
         } else {

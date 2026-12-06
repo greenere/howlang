@@ -92,6 +92,7 @@ static Value *binary_numeric(VM *vm, const char *op, int line) {
         res = val_num(left->nval / right->nval);
     } else if (!strcmp(op, "%")) {
         if (left->type != VT_NUM || right->type != VT_NUM) die_at(line, 0, "'%%' requires numbers");
+        if (right->nval == 0) die_at(line, 0, "modulo by zero");
         res = val_num(fmod(left->nval, right->nval));
     } else if (!strcmp(op, "==")) {
         res = val_bool(how_eq(left, right));

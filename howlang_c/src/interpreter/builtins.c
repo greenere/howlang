@@ -4,6 +4,7 @@
  *              exec_body, find_how_file, how_add_import_dir).
  */
 #include "interpreter/runtime_internal.h"
+#include <ctype.h>
 #include "interpreter/runtime.h"
 #include <pthread.h>
 
@@ -78,10 +79,8 @@ static Value *call_map_callback(Value *fn, Value *item) {
     Signal sig = {SIG_NONE, NULL};
     Value *res = eval_call_val(fn, &item, NULL, 1, &sig, 0);
     if (sig.type == SIG_ERROR) {
-        char *s = sig.retval ? val_repr(sig.retval) : xstrdup("unknown error");
-        if (sig.retval) val_decref(sig.retval);
         if (res) val_decref(res);
-        die("map(): callback error: %s", s);
+        how_raise_value(sig.retval, "map(): callback error");
     }
     if (sig.type == SIG_RETURN && sig.retval) {
         if (res) val_decref(res);
@@ -96,10 +95,8 @@ static Value *call_reduce_callback(Value *fn, Value *acc, Value *item) {
     Value *args[2] = {acc, item};
     Value *res = eval_call_val(fn, args, NULL, 2, &sig, 0);
     if (sig.type == SIG_ERROR) {
-        char *s = sig.retval ? val_repr(sig.retval) : xstrdup("unknown error");
-        if (sig.retval) val_decref(sig.retval);
         if (res) val_decref(res);
-        die("reduce(): callback error: %s", s);
+        how_raise_value(sig.retval, "reduce(): callback error");
     }
     if (sig.type == SIG_RETURN && sig.retval) {
         if (res) val_decref(res);
@@ -494,6 +491,224 @@ BUILTIN(pop_fn) {
     return v;
 }
 
+/* ── Collection and string primitives: filter, sort, split, join, bool ─── */
+
+static Value *call_callback1(Value *fn, Value *item, const char *who) {
+    Signal sig = {SIG_NONE, NULL};
+    Value *res = eval_call_val(fn, &item, NULL, 1, &sig, 0);
+    if (sig.type == SIG_ERROR) {
+        if (res) val_decref(res);
+        how_raise_value(sig.retval, who);
+    }
+    if (sig.type == SIG_RETURN && sig.retval) {
+        if (res) val_decref(res);
+        res = sig.retval;
+    }
+    return res;
+}
+
+/* filter(list, fn) → items where fn(item) is truthy, in order.
+   filter(map, fn)  → map of the entries whose value passes fn(value). */
+BUILTIN(filter_fn) {
+    if (argc != 2) die("filter() requires 2 arguments: filter(collection, fn)");
+    Value *src = ARG(0), *fn = ARG(1);
+    if (src->type == VT_LIST) {
+        HowList *out = list_new();
+        Value *outv = val_list(out); list_decref(out);
+        GC_ROOT_VALUE(outv);
+        for (int i = 0; i < src->list->len; i++) {
+            Value *item = src->list->items[i];
+            Value *keep = call_callback1(fn, item, "filter(): callback error");
+            if (how_truthy(keep)) list_push(outv->list, item);
+            val_decref(keep);
+        }
+        GC_UNROOT_VALUE();
+        return outv;
+    }
+    if (src->type == VT_MAP || src->type == VT_INSTANCE) {
+        HowMap *in = src->type == VT_MAP ? src->map : src->inst->fields;
+        HowMap *out = map_new();
+        Value *outv = val_map(out); map_decref(out);
+        GC_ROOT_VALUE(outv);
+        for (int i = 0; i < in->len; i++) {
+            Value *keep = call_callback1(fn, in->pairs[i].val, "filter(): callback error");
+            if (how_truthy(keep)) map_set(outv->map, in->pairs[i].key, in->pairs[i].val);
+            val_decref(keep);
+        }
+        GC_UNROOT_VALUE();
+        return outv;
+    }
+    die("filter() requires a list or map");
+    return val_none();
+}
+
+static const char *cmp_type_name(Value *v) {
+    switch (v->type) {
+        case VT_NUM: return "number"; case VT_STR: return "string"; case VT_BOOL: return "bool";
+        case VT_LIST: return "list"; case VT_NONE: return "none"; case VT_MAP: return "map";
+        default: return "value";
+    }
+}
+
+/* Total order used by sort(): numbers, strings and bools among themselves;
+   lists compare lexicographically (so a key fn can return {primary, secondary}). */
+static int value_cmp(Value *a, Value *b) {
+    if (a->type == VT_NUM && b->type == VT_NUM) return (a->nval > b->nval) - (a->nval < b->nval);
+    if (a->type == VT_STR && b->type == VT_STR) { int c = strcmp(a->sval, b->sval); return (c > 0) - (c < 0); }
+    if (a->type == VT_BOOL && b->type == VT_BOOL) return a->bval - b->bval;
+    if (a->type == VT_LIST && b->type == VT_LIST) {
+        int n = a->list->len < b->list->len ? a->list->len : b->list->len;
+        for (int i = 0; i < n; i++) {
+            int c = value_cmp(a->list->items[i], b->list->items[i]);
+            if (c) return c;
+        }
+        return (a->list->len > b->list->len) - (a->list->len < b->list->len);
+    }
+    die("sort(): cannot compare %s with %s", cmp_type_name(a), cmp_type_name(b));
+    return 0;
+}
+
+static void merge_sort_idx(int *idx, int *tmp, int n, Value **keys, int reverse) {
+    if (n < 2) return;
+    int mid = n / 2;
+    merge_sort_idx(idx, tmp, mid, keys, reverse);
+    merge_sort_idx(idx + mid, tmp, n - mid, keys, reverse);
+    int i = 0, j = mid, k = 0;
+    while (i < mid && j < n) {
+        int c = value_cmp(keys[idx[i]], keys[idx[j]]);
+        if (reverse) c = -c;
+        tmp[k++] = (c <= 0) ? idx[i++] : idx[j++];   /* <= keeps it stable */
+    }
+    while (i < mid) tmp[k++] = idx[i++];
+    while (j < n)   tmp[k++] = idx[j++];
+    memcpy(idx, tmp, sizeof(int) * (size_t)n);
+}
+
+/* sort(xs) / sort(xs, key) / sort(xs, key=fn, reverse=true) → new stable,
+   ascending list. Sorting a map sorts its keys. xs is not modified. */
+BUILTIN(sort_fn) {
+    Value *pos[2] = {NULL, NULL};
+    int npos = 0, reverse = 0;
+    Value *key = NULL;
+    for (int i = 0; i < argc; i++) {
+        const char *name = arg_names ? arg_names[i] : NULL;
+        if (!name) {
+            if (npos >= 2) die("sort() takes at most 2 positional arguments: sort(xs, key)");
+            pos[npos++] = argv[i];
+        } else if (!strcmp(name, "reverse")) reverse = how_truthy(argv[i]);
+        else if (!strcmp(name, "key")) key = argv[i];
+        else die("sort() got an unexpected named argument '%s'", name);
+    }
+    if (!pos[0]) die("sort() requires a list");
+    if (pos[1] && pos[1]->type != VT_NONE) key = pos[1];
+    Value *src = pos[0];
+    HowList *items = list_new();
+    Value *itemsv = val_list(items); list_decref(items);
+    GC_ROOT_VALUE(itemsv);
+    if (src->type == VT_LIST) {
+        for (int i = 0; i < src->list->len; i++) list_push(items, src->list->items[i]);
+    } else if (src->type == VT_MAP || src->type == VT_INSTANCE) {
+        HowMap *m = src->type == VT_MAP ? src->map : src->inst->fields;
+        for (int i = 0; i < m->len; i++) { Value *k = val_str(m->pairs[i].key); list_push(items, k); val_decref(k); }
+    } else {
+        die("sort() requires a list or map");
+    }
+    int n = items->len;
+    HowList *keyl = list_new();
+    Value *keyv = val_list(keyl); list_decref(keyl);
+    GC_ROOT_VALUE(keyv);
+    for (int i = 0; i < n; i++) {
+        if (key) {
+            Value *k = call_callback1(key, items->items[i], "sort(): key error");
+            list_push(keyl, k); val_decref(k);
+        } else {
+            list_push(keyl, items->items[i]);
+        }
+    }
+    int *idx = xmalloc(sizeof(int) * (size_t)(n ? n : 1));
+    int *tmp = xmalloc(sizeof(int) * (size_t)(n ? n : 1));
+    for (int i = 0; i < n; i++) idx[i] = i;
+    merge_sort_idx(idx, tmp, n, keyl->items, reverse);
+    HowList *out = list_new();
+    for (int i = 0; i < n; i++) list_push(out, items->items[idx[i]]);
+    free(idx); free(tmp);
+    GC_UNROOT_VALUE(); GC_UNROOT_VALUE();
+    Value *v = val_list(out); list_decref(out);
+    return v;
+}
+
+/* split(s) splits on runs of whitespace and drops empty parts (Python's
+   str.split()); split(s, sep) splits on every sep and keeps empty parts;
+   split(s, "") gives single characters. */
+BUILTIN(split_fn) {
+    if (argc < 1 || argc > 2) die("split() requires 1 or 2 arguments: split(s, sep)");
+    if (ARG(0)->type != VT_STR) die("split() requires a string");
+    const char *str = ARG(0)->sval;
+    HowList *out = list_new();
+    Value *sepv = argc == 2 ? ARG(1) : V_NONE_SINGLETON;
+    if (sepv->type == VT_NONE) {
+        const char *p = str;
+        while (*p) {
+            while (*p && isspace((unsigned char)*p)) p++;
+            if (!*p) break;
+            const char *start = p;
+            while (*p && !isspace((unsigned char)*p)) p++;
+            char *part = xmalloc((size_t)(p - start) + 1);
+            memcpy(part, start, (size_t)(p - start)); part[p - start] = 0;
+            Value *v = val_str_own(part); list_push(out, v); val_decref(v);
+        }
+    } else {
+        if (sepv->type != VT_STR) die("split() separator must be a string");
+        const char *sep = sepv->sval;
+        size_t seplen = strlen(sep);
+        if (seplen == 0) {
+            for (const char *p = str; *p; p++) {
+                char ch[2] = { *p, 0 };
+                Value *v = val_str(ch); list_push(out, v); val_decref(v);
+            }
+        } else {
+            const char *p = str;
+            for (;;) {
+                const char *hit = strstr(p, sep);
+                size_t len = hit ? (size_t)(hit - p) : strlen(p);
+                char *part = xmalloc(len + 1);
+                memcpy(part, p, len); part[len] = 0;
+                Value *v = val_str_own(part); list_push(out, v); val_decref(v);
+                if (!hit) break;
+                p = hit + seplen;
+            }
+        }
+    }
+    Value *v = val_list(out); list_decref(out);
+    return v;
+}
+
+/* join(xs, sep) → one string; non-string items are converted as by str(). */
+BUILTIN(join_fn) {
+    if (argc < 1 || argc > 2) die("join() requires 1 or 2 arguments: join(list, sep)");
+    if (ARG(0)->type != VT_LIST) die("join() requires a list");
+    const char *sep = "";
+    if (argc == 2) {
+        if (ARG(1)->type != VT_STR) die("join() separator must be a string");
+        sep = ARG(1)->sval;
+    }
+    Buf b = {0};
+    HowList *l = ARG(0)->list;
+    for (int i = 0; i < l->len; i++) {
+        if (i) buf_append(&b, sep);
+        Value *item = l->items[i];
+        if (item->type == VT_STR) buf_append(&b, item->sval);
+        else { char *r = val_repr(item); buf_append(&b, r); free(r); }
+    }
+    char *out = buf_done(&b);
+    return val_str_own(out ? out : xstrdup(""));
+}
+
+BUILTIN(bool_fn) {
+    NEED(1);
+    return val_bool(how_truthy(ARG(0)));
+}
+
 BUILTIN(keys_fn) {
     NEED(1);
     HowMap *m = NULL;
@@ -883,11 +1098,7 @@ BUILTIN(time_fn) {
     Value *res = eval_call_val(ARG(0), NULL, NULL, 0, &sig, 0);
     clock_gettime(CLOCK_MONOTONIC, &t1);
     val_decref(res);
-    if (sig.type == SIG_ERROR) {
-        char *s = sig.retval ? val_repr(sig.retval) : xstrdup("error");
-        if (sig.retval) val_decref(sig.retval);
-        die("time(): %s", s);
-    }
+    if (sig.type == SIG_ERROR) how_raise_value(sig.retval, "time()");
     if (sig.type == SIG_RETURN && sig.retval) val_decref(sig.retval);
     return val_num((t1.tv_sec - t.tv_sec) * 1e3
                  + (t1.tv_nsec - t.tv_nsec) * 1e-6);
@@ -926,13 +1137,27 @@ typedef struct {
     char    error[512];
 } ParBuiltinArg;
 
+static Value *par_call_protected(ParBuiltinArg *arg, Value *item, Signal *sig) {
+    HowCatchFrame frame;
+    how_catch_push(&frame);
+    if (setjmp(frame.jb) == 0) {
+        Value *res = eval_call_val(arg->fn_val, &item, NULL, 1, sig, 0);
+        how_catch_pop(&frame);
+        return res;
+    }
+    snprintf(arg->error, sizeof(arg->error), "%s", frame.msg);
+    arg->had_error = 1;
+    return NULL;
+}
+
 static void *par_builtin_worker(void *varg) {
     ParBuiltinArg *arg = (ParBuiltinArg *)varg;
     Signal sig = {SIG_NONE, NULL};
     for (int i = arg->start; i < arg->end; i++) {
         if (arg->had_error) break;
         Value *item = arg->items[i];
-        Value *res  = eval_call_val(arg->fn_val, &item, NULL, 1, &sig, 0);
+        Value *res  = par_call_protected(arg, item, &sig);
+        if (!res) break;
         if (sig.type == SIG_ERROR) {
             char *s = sig.retval ? val_repr(sig.retval) : NULL;
             snprintf(arg->error, sizeof(arg->error), "%s",
@@ -1149,6 +1374,11 @@ void setup_globals(Env *env) {
     REG("ones",      ones_fn);
     REG("eye",       eye_fn);
     REG("sum",       sum_fn);
+    REG("filter",    filter_fn);
+    REG("sort",      sort_fn);
+    REG("split",     split_fn);
+    REG("join",      join_fn);
+    REG("bool",      bool_fn);
     /* bool() as a function */
     Value *t = val_bool(1); env_set(env,"true",t); val_decref(t);
     Value *f = val_bool(0); env_set(env,"false",f); val_decref(f);

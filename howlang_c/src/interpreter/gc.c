@@ -1,4 +1,5 @@
 #include "interpreter/runtime_internal.h"
+#include <math.h>
 #include <pthread.h>
 
 /* ── GC globals ─────────────────────────────────────────────────────────── */
@@ -58,6 +59,16 @@ void gc_push_env_root(Env **slot) {
 void gc_pop_env_root(void) {
     if (g_gc_suspended) return;
     if (g_gc_env_roots.len > 0) g_gc_env_roots.len--;
+}
+/* Root-stack depth save/restore, used when `catch` unwinds C frames with
+   longjmp: roots pushed by the abandoned frames are dropped wholesale. */
+void gc_root_depth(int *values, int *envs) {
+    *values = g_gc_value_roots.len;
+    *envs   = g_gc_env_roots.len;
+}
+void gc_root_restore(int values, int envs) {
+    if (g_gc_value_roots.len > values) g_gc_value_roots.len = values;
+    if (g_gc_env_roots.len   > envs)   g_gc_env_roots.len   = envs;
 }
 
 /* ── Value constructors ─────────────────────────────────────────────────── */
@@ -304,15 +315,27 @@ void list_push(HowList *l, Value *v) {
 
 /* ── Value representation and predicates ────────────────────────────────── */
 
+/* Shortest text that reads back as the same double (like Python's repr and
+   JS's String): integers print without a decimal point, other numbers with
+   as many digits as needed, so str() never silently loses precision. */
+void how_format_num(char *buf, size_t n, double d) {
+    if (d == d && fabs(d) < 1e18 && d == (double)(long long)d) {
+        snprintf(buf, n, "%lld", (long long)d);
+        return;
+    }
+    for (int prec = 1; prec <= 17; prec++) {
+        snprintf(buf, n, "%.*g", prec, d);
+        if (strtod(buf, NULL) == d) return;
+    }
+}
+
 char *val_repr(Value *v) {
     if (!v || v->type == VT_NONE) return xstrdup("none");
     switch (v->type) {
         case VT_BOOL: return xstrdup(v->bval ? "true" : "false");
         case VT_NUM: {
             char buf[64];
-            double d = v->nval;
-            if (d == (long long)d) snprintf(buf, sizeof(buf), "%lld", (long long)d);
-            else snprintf(buf, sizeof(buf), "%g", d);
+            how_format_num(buf, sizeof(buf), v->nval);
             return xstrdup(buf);
         }
         case VT_STR: return xstrdup(v->sval);
@@ -553,6 +576,7 @@ static void gc_sweep_funcs(void) {
         for (int i = 0; i < f->params.len; i++) free(f->params.s[i]);
         free(f->params.s);
         if (f->iter_var) free(f->iter_var);
+        if (f->val_var) free(f->val_var);
         free(f);
     }
 }

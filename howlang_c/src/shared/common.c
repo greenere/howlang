@@ -137,6 +137,24 @@ void how_repl_set_loc_errorf(const char *kind, int line, int col, const char *fm
     repl_format_loc_message(g_repl_errmsg, sizeof(g_repl_errmsg), kind, line, col, msg);
 }
 
+/* ── Catchable runtime errors ─────────────────────────────────────────────── */
+
+static _Thread_local HowCatchFrame *g_catch_top = NULL;
+
+void how_catch_push(HowCatchFrame *f) { f->prev = g_catch_top; f->payload = NULL; f->msg[0] = 0; g_catch_top = f; }
+void how_catch_pop(HowCatchFrame *f)  { if (g_catch_top == f) g_catch_top = f->prev; }
+int  how_catch_active(void)           { return g_catch_top != NULL; }
+void how_catch_reset(void)            { g_catch_top = NULL; }
+
+void how_catch_raise(const char *msg, void *payload)
+{
+    HowCatchFrame *f = g_catch_top;
+    g_catch_top = f->prev;   /* the frame is consumed by this unwind */
+    snprintf(f->msg, sizeof(f->msg), "%s", msg ? msg : "error");
+    f->payload = payload;
+    longjmp(f->jb, 1);
+}
+
 /* ── Fatal error helpers ─────────────────────────────────────────────────── */
 
 /* In REPL mode, errors longjmp back to the prompt instead of calling exit(). */
@@ -147,6 +165,7 @@ void die(const char *fmt, ...)
     char msg[1024];
     vsnprintf(msg, sizeof(msg), fmt, ap);
     va_end(ap);
+    if (g_catch_top) how_catch_raise(msg, NULL);
     if (g_repl_active)
     {
         how_repl_set_loc_errorf("RuntimeError", 0, 0, "%s", msg);
@@ -164,6 +183,7 @@ void die_at(int line, int col, const char *fmt, ...)
     char msg[1024];
     vsnprintf(msg, sizeof(msg), fmt, ap);
     va_end(ap);
+    if (g_catch_top) how_catch_raise(msg, NULL);
     if (g_repl_active)
     {
         how_repl_set_loc_errorf("RuntimeError", line, col, "%s", msg);

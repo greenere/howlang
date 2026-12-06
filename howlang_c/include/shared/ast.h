@@ -80,7 +80,12 @@ struct Node {
         struct { Node *callee; NodeList args; StrList arg_names; int bracket; } call;
         struct { Node *col; Node *start; Node *stop; } slice;  /* col(start:stop) */
         struct { StrList params; NodeList branches; int is_loop; } func;  /* is_loop: (:){} loop */
-        struct { char *iter_var; Node *start; Node *stop; NodeList branches; int is_parallel; } forloop;
+        /* for-range (i=start:stop){}  or for-each (x in xs){} / (k, v in xs){}.
+           For-each sets iterable (start/stop are NULL); val_var is the second
+           name in the two-variable form, whose first name (iter_var) is then
+           the index (lists, strings, tensors) or key (maps, instances). */
+        struct { char *iter_var; Node *start; Node *stop; NodeList branches; int is_parallel;
+                 Node *iterable; char *val_var; } forloop;
         struct { MapItemList items; } map_lit;
         struct { NodeList stmts; } block;
         struct { Node *cond; Node *body; int is_ret; int is_throw; } branch;

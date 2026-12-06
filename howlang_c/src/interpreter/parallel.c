@@ -15,12 +15,30 @@ typedef struct {
     int       iter_end;     /* exclusive end */
     int       range_offset; /* actual loop variable = range_offset + local_index */
     Value   **results;      /* shared pre-allocated results array */
+    Value   **each_keys;    /* for-each: index/key per iteration (NULL for ranges) */
+    Value   **each_vals;    /* for-each: element/value per iteration */
     int       had_error;
     char      error[512];
     int       any_return;   /* 1 if any iteration hit :: */
 } ParArg;
 
 /* ── Worker thread ───────────────────────────────────────────────────────── */
+
+/* Run one iteration under a thread-local catch frame so a runtime error in
+   a worker (division by zero, a bad index...) becomes a loop error that the
+   main thread reports or re-raises, instead of exiting from the worker. */
+static int run_iteration_protected(HowFunc *fn, Env *local, Signal *sig,
+                                   char *errbuf, size_t errlen) {
+    HowCatchFrame frame;
+    how_catch_push(&frame);
+    if (setjmp(frame.jb) == 0) {
+        run_branches(&fn->branches, local, sig);
+        how_catch_pop(&frame);
+        return 1;
+    }
+    snprintf(errbuf, errlen, "%s", frame.msg);
+    return 0;
+}
 
 static void *parallel_worker(void *varg) {
     ParArg  *arg = (ParArg *)varg;
@@ -33,13 +51,22 @@ static void *parallel_worker(void *varg) {
         Env *local = env_new(fn->closure);
         local->is_parallel = 1;
 
-        /* Bind the loop variable */
-        Value *iv = val_num((double)(arg->range_offset + idx));
-        env_set(local, fn->iter_var, iv);
-        val_decref(iv);
+        /* Bind the loop variable(s) */
+        if (arg->each_vals) {
+            env_set(local, fn->iter_var, fn->val_var ? arg->each_keys[idx] : arg->each_vals[idx]);
+            if (fn->val_var) env_set(local, fn->val_var, arg->each_vals[idx]);
+        } else {
+            Value *iv = val_num((double)(arg->range_offset + idx));
+            env_set(local, fn->iter_var, iv);
+            val_decref(iv);
+        }
 
         Signal sig = {SIG_NONE, NULL};
-        run_branches(&fn->branches, local, &sig);
+        if (!run_iteration_protected(fn, local, &sig, arg->error, sizeof(arg->error))) {
+            arg->had_error = 1;
+            env_decref(local);
+            break;
+        }
 
         /* continue — skip rest of this iteration's body */
         if (sig.type == SIG_NEXT) sig.type = SIG_NONE;
@@ -75,18 +102,59 @@ static void *parallel_worker(void *varg) {
 /* ── Parallel loop entry point ───────────────────────────────────────────── */
 
 Value *run_parallel_loop(HowFunc *fn, Signal *sig) {
+    /* For-each: materialise every (key, value) on the main thread first */
+    Value **each_keys = NULL, **each_vals = NULL;
+    int n_each = 0;
+    if (fn->fr_iter) {
+        Value *it = eval(fn->fr_iter, fn->closure, sig);
+        if (sig->type != SIG_NONE) return it;
+        GC_ROOT_VALUE(it);
+        char **keys; int nkeys;
+        HowMap *keyed = foreach_prepare(it, &keys, &nkeys, 0);
+        int cap = 16;
+        each_keys = xmalloc(sizeof(Value *) * cap);
+        each_vals = xmalloc(sizeof(Value *) * cap);
+        for (;;) {
+            Value *k, *v;
+            if (!foreach_item(it, keyed, keys, nkeys, n_each, &k, &v, sig, 0)) break;
+            if (n_each == cap) {
+                cap *= 2;
+                each_keys = xrealloc(each_keys, sizeof(Value *) * cap);
+                each_vals = xrealloc(each_vals, sizeof(Value *) * cap);
+            }
+            each_keys[n_each] = (fn->val_var || !keyed) ? k : v;
+            each_vals[n_each] = keyed && !fn->val_var ? k : v;
+            n_each++;
+            if (sig->type != SIG_NONE) break;
+        }
+        for (int i = 0; i < nkeys; i++) free(keys[i]);
+        free(keys);
+        GC_UNROOT_VALUE();
+        val_decref(it);
+        if (sig->type != SIG_NONE || n_each == 0) {
+            for (int i = 0; i < n_each; i++) { val_decref(each_keys[i]); val_decref(each_vals[i]); }
+            free(each_keys); free(each_vals);
+            return val_none();
+        }
+    }
+
     /* Evaluate start/stop on the main thread before spawning workers */
     int start_v = 0;
-    if (fn->fr_start) {
+    if (fn->fr_iter) {
+        /* range is 0..n_each over the materialised items */
+    } else if (fn->fr_start) {
         Value *sv = eval(fn->fr_start, fn->closure, sig);
         if (sig->type != SIG_NONE) return sv;
         start_v = (int)sv->nval;
         val_decref(sv);
     }
-    Value *stop_val = eval(fn->fr_stop, fn->closure, sig);
-    if (sig->type != SIG_NONE) return stop_val;
-    int stop_v = (int)stop_val->nval;
-    val_decref(stop_val);
+    int stop_v = n_each;
+    if (!fn->fr_iter) {
+        Value *stop_val = eval(fn->fr_stop, fn->closure, sig);
+        if (sig->type != SIG_NONE) return stop_val;
+        stop_v = (int)stop_val->nval;
+        val_decref(stop_val);
+    }
 
     int n = stop_v - start_v;
     if (n <= 0) return val_none();
@@ -112,6 +180,8 @@ Value *run_parallel_loop(HowFunc *fn, Signal *sig) {
         args[t].iter_end      = pos + this_chunk;
         args[t].range_offset  = start_v;
         args[t].results       = results;
+        args[t].each_keys     = each_keys;
+        args[t].each_vals     = each_vals;
         args[t].had_error     = 0;
         args[t].error[0]      = '\0';
         args[t].any_return    = 0;
@@ -138,6 +208,8 @@ Value *run_parallel_loop(HowFunc *fn, Signal *sig) {
     }
 
     free(threads);
+    for (int i = 0; i < n_each; i++) { val_decref(each_keys[i]); val_decref(each_vals[i]); }
+    free(each_keys); free(each_vals);
 
     if (first_error) {
         char errbuf[512];

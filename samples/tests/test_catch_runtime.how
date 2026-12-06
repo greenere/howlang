@@ -1,0 +1,120 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Runtime errors are catchable — division by zero, bad index, missing key,
+# builtin misuse, errors inside callbacks and parallel loops
+# ─────────────────────────────────────────────────────────────────────────────
+
+var passed = 0
+var failed = 0
+
+var assert_eq = (label, got, expected){
+    got == expected: {
+        print("  PASS  " + label),
+        passed = passed + 1
+    },
+    got != expected: {
+        print("  FAIL  " + label + "  →  got: " + str(got) + "  expected: " + str(expected)),
+        failed = failed + 1
+    }
+}
+
+var msg = (e){ :: e }
+
+
+print("─── interpreter errors ──────────────────────────────────────────────────")
+
+var div = (a, b){ :: a / b }
+assert_eq("division by zero", div(1, 0) catch msg, "division by zero")
+assert_eq("no error passes the value through", div(6, 3) catch msg, 2)
+
+var mod = (a, b){ :: a % b }
+assert_eq("modulo by zero", mod(1, 0) catch msg, "modulo by zero")
+
+var undef = (){ :: nope + 1 }
+assert_eq("undefined variable", undef() catch msg, "undefined variable 'nope'")
+
+var no_key = (){ var m = {a: 1}, :: m.b }
+assert_eq("missing key with dot access", no_key() catch msg, "no key 'b' in map")
+
+var bad_index = (){ var xs = {1, 2}, :: xs(5) }
+assert_eq("list index out of range", bad_index() catch msg, "list index 5 out of range (length 2)")
+
+
+print("─── builtin errors ──────────────────────────────────────────────────────")
+
+var bad_split = (){ :: split(5) }
+assert_eq("builtin type error", bad_split() catch msg, "split() requires a string")
+
+var bad_filter = (){ :: filter(3, (x){ :: x }) }
+assert_eq("filter of a number", bad_filter() catch msg, "filter() requires a list or map")
+
+
+print("─── errors inside callbacks keep their value ────────────────────────────")
+
+var thrown_map = (){ :: map({1, 2, 3}, (x){ x == 2 !! {code: 42}, :: x }) }
+assert_eq("thrown value crosses map()", (thrown_map() catch msg).code, 42)
+
+var runtime_in_map = (){ :: map({1, 0}, (x){ :: 1 / x }) }
+assert_eq("runtime error crosses map()", runtime_in_map() catch msg, "division by zero")
+
+var in_reduce = (){ :: reduce({1, 2}, 0, (a, b){ !! "stop" }) }
+assert_eq("thrown value crosses reduce()", in_reduce() catch msg, "stop")
+
+var in_sort = (){ :: sort({1, 2}, (x){ :: x / 0 }) }
+assert_eq("runtime error crosses a sort key", in_sort() catch msg, "division by zero")
+
+var in_filter = (){ :: filter({1}, (x){ !! "nope" }) }
+assert_eq("thrown value crosses filter()", in_filter() catch msg, "nope")
+
+var safe = map({{4, 2}, {1, 0}, {9, 3}}, (p){ :: p(0) / p(1) catch (e){ :: none } })
+assert_eq("catch per item inside map()", str(safe), "[2, none, 3]")
+
+
+print("─── nesting and recovery ────────────────────────────────────────────────")
+
+var deep = (n){
+    n == 0 :: 1 / 0
+    :: deep(n - 1)
+}
+assert_eq("error from deep recursion", deep(200) catch msg, "division by zero")
+
+var fact = (n){ n <= 1 :: 1, :: n * fact(n - 1) }
+assert_eq("recursion works after an unwind", fact(10), 3628800)
+
+var rethrow = (){ :: div(1, 0) catch (e){ !! "wrapped: " + e } }
+assert_eq("handler can throw again", rethrow() catch msg, "wrapped: division by zero")
+
+var inner_ok = (){ :: (div(1, 0) catch (e){ :: -1 }) + 1 }
+assert_eq("inner catch handles, outer sees a value", inner_ok() catch msg, 0)
+
+var caught = 0
+(i = 0:2000){
+    var r = div(i, 0) catch (e){ :: none }
+    r == none: caught += 1
+}()
+gc()
+assert_eq("many caught errors in a loop, then gc()", caught, 2000)
+
+var after = list()
+(x in {2, 0, 4}){ push(after, div(8, x) catch (e){ :: "inf" }) }()
+assert_eq("for-each continues after a caught error", join(after, ","), "4,inf,2")
+
+
+print("─── parallel loops ──────────────────────────────────────────────────────")
+
+var par_loop = (){ (i = 0:8)^{ i == 5: div(i, 0) }() }
+assert_eq("runtime error in a parallel loop", par_loop() catch msg, "division by zero")
+
+var par_each = (){ (x in {1, 2, 3})^{ x == 3 !! "three" }() }
+assert_eq("thrown value in parallel for-each", par_each() catch msg, "three")
+
+var par_builtin = (){ :: par({1, 2, 0}, (x){ :: 10 / x }) }
+assert_eq("runtime error in par()", par_builtin() catch msg, "division by zero")
+
+var ok = (i = 0:4)^{ :: i * i }()
+assert_eq("parallel loop still works afterwards", join(ok, ","), "0,1,4,9")
+
+
+print("")
+print("═════════════════════════════════════════════════")
+print("  " + str(passed) + " passed   " + str(failed) + " failed")
+print("═════════════════════════════════════════════════")

@@ -80,7 +80,10 @@ Value *dual_binop(Value *l, Value *r, const char *op, int line) {
         if (rv==0.0) die_at(line,0,"division by zero");
         out_v=lv/rv; out_t=(lt*rv - lv*rt)/(rv*rv);
     }
-    else if (!strcmp(op,"%")) { out_v=fmod(lv,rv); out_t=lt; }
+    else if (!strcmp(op,"%")) {
+        if (rv==0.0) die_at(line,0,"modulo by zero");
+        out_v=fmod(lv,rv); out_t=lt;
+    }
     else { die_at(line,0,"unknown op '%s' on dual",op); return val_none(); }
 
     if (g_tape_active) {

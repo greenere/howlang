@@ -63,6 +63,43 @@ static Value *apply_augop(Value *old, Value *val, const char *op, int line) {
     return val_none();
 }
 
+/* eval_protected: evaluate `node` under a catch frame. A runtime error
+   raised anywhere below (die()/die_at() or how_raise_value()) longjmps back
+   here and is turned into SIG_ERROR carrying the error value, so `catch`
+   handles native errors exactly like `!!` throws. State that the abandoned C
+   frames would normally have restored is restored here. */
+static Value *eval_protected(Node *node, Env *env, Signal *sig) {
+    HowCatchFrame frame;
+    int vroots, eroots;
+    gc_root_depth(&vroots, &eroots);
+    int tape_active = g_tape_active;
+    how_catch_push(&frame);
+    if (setjmp(frame.jb) == 0) {
+        Value *v = eval(node, env, sig);
+        how_catch_pop(&frame);
+        return v;
+    }
+    /* unwound by how_catch_raise (frame already popped) */
+    gc_root_restore(vroots, eroots);
+    g_tape_active = tape_active;
+    sig->type = SIG_ERROR;
+    sig->retval = frame.payload ? (Value *)frame.payload : val_str(frame.msg);
+    return val_none();
+}
+
+void how_raise_value(Value *err, const char *context) {
+    if (how_catch_active()) {
+        char *s = err ? val_repr(err) : xstrdup("error");
+        char msg[1024];
+        snprintf(msg, sizeof(msg), "%s", s);
+        free(s);
+        how_catch_raise(msg, err ? err : val_none());
+    }
+    char *s = err ? val_repr(err) : xstrdup("unknown error");
+    die("%s: %s", context, s);
+    abort(); /* unreachable: die() exits */
+}
+
 Value *eval(Node *node, Env *env, Signal *sig) {
     if (!node) return val_none();
     if (sig->type != SIG_NONE) return val_none();
@@ -153,6 +190,7 @@ Value *eval(Node *node, Env *env, Signal *sig) {
             res=val_num(l->nval/r->nval);
         } else if (!strcmp(op,"%")) {
             if(l->type!=VT_NUM||r->type!=VT_NUM) die_at(node->line, 0, "'%%' requires numbers");
+            if(r->nval==0) die_at(node->line, 0, "modulo by zero");
             res=val_num(fmod(l->nval,r->nval));
         } else if (!strcmp(op,"==")) {
             res=val_bool(how_eq(l,r));
@@ -288,6 +326,7 @@ Value *eval(Node *node, Env *env, Signal *sig) {
             } else if (obj->type==VT_LIST) {
                 int idx = (int)key->nval; val_decref(key);
                 HowList *l = obj->list;
+                if (idx < 0) idx += (int)l->len;   /* lst(-1) = v writes the last item */
                 if (idx<0||idx>=(int)l->len)
                     die_at(node->line, 0, "list index %d out of bounds in assignment", idx);
                 if (!strcmp(op,"=")) {
@@ -403,10 +442,15 @@ Value *eval(Node *node, Env *env, Signal *sig) {
             val_decref(col); if(start_v) val_decref(start_v);
             return stop_v ? stop_v : val_none();
         }
+        int clen = col->type==VT_LIST ? col->list->len :
+                   col->type==VT_STR  ? (int)strlen(col->sval) : 0;
         int start = start_v && start_v->type==VT_NUM ? (int)start_v->nval : 0;
-        int stop  = stop_v  && stop_v->type==VT_NUM  ? (int)stop_v->nval  :
-                    (col->type==VT_LIST ? col->list->len :
-                     col->type==VT_STR  ? (int)strlen(col->sval) : 0);
+        int stop  = stop_v  && stop_v->type==VT_NUM  ? (int)stop_v->nval  : clen;
+        /* Python-style bounds: negative counts from the end, then clamp */
+        if (start < 0) start += clen;
+        if (stop  < 0) stop  += clen;
+        if (start < 0) start = 0;
+        if (stop > clen) stop = clen;
         Value *res;
         if (col->type==VT_LIST) {
             HowList *nl=list_new();
@@ -502,6 +546,8 @@ Value *eval(Node *node, Env *env, Signal *sig) {
         fn->iter_var    = xstrdup(node->forloop.iter_var);
         fn->fr_start    = node->forloop.start;
         fn->fr_stop     = node->forloop.stop;
+        fn->fr_iter     = node->forloop.iterable;
+        fn->val_var     = node->forloop.val_var ? xstrdup(node->forloop.val_var) : NULL;
         for (int _i=0; _i<node->forloop.branches.len; _i++)
             nl_push(&fn->branches, node->forloop.branches.nodes[_i]);
         fn->closure  = env;
@@ -542,9 +588,10 @@ Value *eval(Node *node, Env *env, Signal *sig) {
         return val_none();
 
     case N_CATCH: {
-        /* evaluate the expression in an inner signal; catch SIG_ERROR */
+        /* evaluate the expression in an inner signal; catch SIG_ERROR from
+           `!!` and, via eval_protected, runtime errors raised by die() */
         Signal inner = {SIG_NONE, NULL};
-        Value *v = eval(node->catch_node.expr, env, &inner);
+        Value *v = eval_protected(node->catch_node.expr, env, &inner);
         if (inner.type == SIG_ERROR) {
             /* expression raised an error — call handler(err) */
             Value *err = inner.retval ? inner.retval : val_none();

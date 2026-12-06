@@ -878,7 +878,27 @@ static Node *parse_atom(Parser *p) {
             p_match(p,TT_COMMA);
         }
         p_expect(p,TT_RBRACKET,"expected ']'");
-        parse_func_body(p, &n->func.branches);
+        /* class body: `name: expr` is always a field initialiser, so its value
+           is parsed as an expression ({} is an empty map, not a block) */
+        p_expect(p,TT_LBRACE,"expected '{'");
+        while (!p_check(p,TT_RBRACE) && !p_check(p,TT_EOF)) {
+            if ((p_check(p,TT_IDENT) || p_check(p,TT_STRING)) && p_peek(p,1)->type == TT_COLON) {
+                int fline = p_peek(p,0)->line;
+                Token *nt = p_adv(p);
+                Node *key = make_node(nt->type == TT_IDENT ? N_IDENT : N_STR, fline);
+                key->sval = xstrdup(nt->sval);
+                p_adv(p); /* : */
+                Node *br = make_node(N_BRANCH, fline);
+                br->branch.cond = key;
+                br->branch.body = parse_expr(p);
+                br->branch.is_ret = 0;
+                nl_push(&n->func.branches, br);
+            } else {
+                nl_push(&n->func.branches, parse_branch(p));
+            }
+            p_match(p,TT_COMMA);
+        }
+        p_expect(p,TT_RBRACE,"expected '}'");
         return n;
     }
 
@@ -927,8 +947,44 @@ static Node *parse_atom(Parser *p) {
                  * If value after : is a block {, it's a branch function.
                  * If value is a simple expr (num/str/bool/ident/paren), it's a map. */
                 TT t2 = (p->pos+2 < p->tl->len) ? p->tl->toks[p->pos+2].type : TT_EOF;
+                TT t3 = (p->pos+3 < p->tl->len) ? p->tl->toks[p->pos+3].type : TT_EOF;
+                TT t4 = (p->pos+4 < p->tl->len) ? p->tl->toks[p->pos+4].type : TT_EOF;
                 if (t2 != TT_LBRACE) lookslike_map = 1;    /* field: value */
-                /* else: cond: { block } → function (fallthrough) */
+                /* key: {} / key: {"k": ...} / key: {k: v} is a nested map;
+                   any other cond: { block } is a branch function */
+                else if (t3 == TT_RBRACE || ((t3 == TT_STRING || t3 == TT_IDENT) && t4 == TT_COLON)) {
+                    lookslike_map = 1;
+                }
+            } else if (t0 == TT_NUMBER && t1 == TT_COLON) {
+                /* numeric key: {1: "one"} */
+                lookslike_map = 1;
+            } else if (t0 == TT_LPAREN) {
+                /* computed key: {(expr): value} — ( ... ) followed by ':' */
+                int scan = p->pos, depth = 0;
+                while (scan < p->tl->len) {
+                    TT st = p->tl->toks[scan].type;
+                    if (st == TT_EOF) break;
+                    if (st == TT_LPAREN || st == TT_LBRACE || st == TT_LBRACKET) depth++;
+                    if (st == TT_RPAREN || st == TT_RBRACE || st == TT_RBRACKET) depth--;
+                    scan++;
+                    if (depth == 0) break;
+                }
+                if (scan < p->tl->len && p->tl->toks[scan].type == TT_COLON) lookslike_map = 1;
+                else {
+                    /* not a computed key: fall back to the generic scan below */
+                    int s2 = p->pos; int d2 = 0, fc = 0, fd = 0;
+                    while (s2 < p->tl->len) {
+                        TT st = p->tl->toks[s2].type;
+                        if(st==TT_LBRACE||st==TT_LPAREN||st==TT_LBRACKET){d2++;s2++;continue;}
+                        if((st==TT_RBRACE||st==TT_RPAREN||st==TT_RBRACKET)&&d2>0){d2--;s2++;continue;}
+                        if(st==TT_EOF||(st==TT_RBRACE&&d2==0)) break;
+                        if(d2==0&&st==TT_DCOLON){fd=1;break;}
+                        if(d2==0&&st==TT_COLON){fc=1;break;}
+                        if(d2==0&&st==TT_COMMA) break;
+                        s2++;
+                    }
+                    if (!fd && !fc) lookslike_list = 1;
+                }
             } else if (t0 == TT_DCOLON) {
                 /* :: expr → function (fallthrough) */
             } else if (t0 == TT_RBRACE) {
@@ -970,7 +1026,15 @@ static Node *parse_atom(Parser *p) {
             /* Map literal: { key: val, ... } */
             Node *n = make_node(N_MAP_LIT,line);
             while (!p_check(p,TT_RBRACE) && !p_check(p,TT_EOF)) {
-                Node *k = parse_expr(p);
+                Node *k;
+                if (p_check(p, TT_IDENT) && p_peek(p,1)->type == TT_COLON) {
+                    /* bare identifier key is a string, as in class fields and
+                       m.name; write (expr): v for a computed key */
+                    k = make_node(N_STR, p_peek(p,0)->line);
+                    k->sval = xstrdup(p_adv(p)->sval);
+                } else {
+                    k = parse_expr(p);
+                }
                 p_expect(p,TT_COLON,"expected ':' in map literal");
                 Node *v = parse_expr(p);
                 mil_push(&n->map_lit.items, k, v);
@@ -1010,6 +1074,33 @@ static Node *parse_atom(Parser *p) {
                 return c;
             }
             return fn;
+        }
+
+        /* for-each: (x in xs){ }  or  (k, v in xs){ }, optionally ^{ } parallel.
+           `in` is contextual (an ordinary identifier elsewhere), so this only
+           fires on IDENT in  /  IDENT , IDENT in  directly after '('. */
+        {
+            int one = p_check(p, TT_IDENT) && p_peek(p,1)->type == TT_IDENT
+                      && !strcmp(p_peek(p,1)->sval, "in");
+            int two = p_check(p, TT_IDENT) && p_peek(p,1)->type == TT_COMMA
+                      && p_peek(p,2)->type == TT_IDENT && p_peek(p,3)->type == TT_IDENT
+                      && !strcmp(p_peek(p,3)->sval, "in");
+            if (one || two) {
+                Node *n = make_node(N_FORLOOP, line);
+                n->forloop.iter_var = xstrdup(p_adv(p)->sval);
+                if (two) {
+                    p_adv(p); /* , */
+                    n->forloop.val_var = xstrdup(p_adv(p)->sval);
+                    if (!strcmp(n->forloop.iter_var, n->forloop.val_var))
+                        die_at(line, 0, "for-each loop variables must have different names");
+                }
+                p_adv(p); /* in */
+                n->forloop.iterable = parse_expr(p);
+                p_expect(p, TT_RPAREN, "expected ')' after for-each iterable");
+                n->forloop.is_parallel = p_match(p, TT_CARET) != NULL;
+                parse_func_body(p, &n->forloop.branches);
+                return n;
+            }
         }
 
         /* lookahead for for-range: new syntax (var=start:stop){ }

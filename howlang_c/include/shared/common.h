@@ -56,4 +56,22 @@ const char *how_repl_error(void);
 jmp_buf    *how_repl_jmpbuf(void);
 void        how_repl_longjmp(void);
 
+/* Catchable runtime errors. Each `expr catch handler` evaluation pushes a
+   frame; die()/die_at() inside it longjmp to the innermost frame of the
+   current thread instead of exiting, so runtime errors (division by zero,
+   bad conversions, index errors, errors thrown inside builtin callbacks)
+   are recoverable with `catch` exactly like `!!` throws. */
+typedef struct HowCatchFrame {
+    jmp_buf jb;
+    struct HowCatchFrame *prev;
+    char  msg[1024];   /* message of a runtime error */
+    void *payload;     /* Value* re-raised through a builtin, or NULL */
+} HowCatchFrame;
+void how_catch_push(HowCatchFrame *f);
+void how_catch_pop(HowCatchFrame *f);
+int  how_catch_active(void);
+void how_catch_reset(void);
+/* Unwind to the innermost frame. Only call when how_catch_active(). */
+void how_catch_raise(const char *msg, void *payload) __attribute__((noreturn));
+
 #endif

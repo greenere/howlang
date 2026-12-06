@@ -353,11 +353,16 @@ static void resolve_node(SemaCtx *ctx, Node *node) {
             resolve_callable_body(ctx, node, node->func.params, node->func.branches, NULL);
             return;
 
-        case N_FORLOOP:
+        case N_FORLOOP: {
             resolve_node(ctx, node->forloop.start);
             resolve_node(ctx, node->forloop.stop);
-            resolve_callable_body(ctx, node, (StrList){0}, node->forloop.branches, node->forloop.iter_var);
+            resolve_node(ctx, node->forloop.iterable);
+            StrList extra = {0};
+            char *val_names[1] = { node->forloop.val_var };
+            if (node->forloop.val_var) { extra.s = val_names; extra.len = 1; extra.cap = 1; }
+            resolve_callable_body(ctx, node, extra, node->forloop.branches, node->forloop.iter_var);
             return;
+        }
 
         case N_MAP_LIT:
             resolve_map_items(ctx, node->map_lit.items);

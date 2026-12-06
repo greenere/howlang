@@ -1,0 +1,161 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Collections — map literal keys, indexing, slicing, filter/sort/split/join,
+# bool() truthiness, number formatting
+# ─────────────────────────────────────────────────────────────────────────────
+
+var passed = 0
+var failed = 0
+
+var assert_eq = (label, got, expected){
+    got == expected: {
+        print("  PASS  " + label),
+        passed = passed + 1
+    },
+    got != expected: {
+        print("  FAIL  " + label + "  →  got: " + str(got) + "  expected: " + str(expected)),
+        failed = failed + 1
+    }
+}
+
+
+print("─── map literal keys ────────────────────────────────────────────────────")
+
+var m = {name: "ada", age: 36}
+assert_eq("bare key is a string key", m("name"), "ada")
+assert_eq("bare key with dot access", m.age, 36)
+
+var name = "not used"
+var m2 = {name: 1}
+assert_eq("bare key does not read a variable", has_key(m2, "name"), true)
+
+var k = "dyn"
+var m3 = {(k): 5, (k + "2"): 6}
+assert_eq("computed key", m3("dyn"), 5)
+assert_eq("computed key expression", m3("dyn2"), 6)
+
+var m4 = {"quoted": 1, plain: 2}
+assert_eq("quoted and bare keys mix", m4("quoted") + m4("plain"), 3)
+
+var nested = {outer: {inner: 7}}
+assert_eq("nested map with bare keys", nested.outer.inner, 7)
+
+var empty_inner = {box: {}}
+assert_eq("nested empty map", len(keys(empty_inner.box)), 0)
+
+
+print("─── class fields ────────────────────────────────────────────────────────")
+
+var Bag = [label]{
+    label: label,
+    items: {},
+    count: 0
+}
+var b1 = Bag["one"]
+var b2 = Bag["two"]
+b1.items("x") = 1
+assert_eq("map field is a map", type(b1.items), "map")
+assert_eq("each instance gets its own map", len(keys(b2.items)), 0)
+assert_eq("plain field", b2.label, "two")
+
+
+print("─── list indexing ───────────────────────────────────────────────────────")
+
+var xs = {10, 20, 30}
+assert_eq("negative index reads from the end", xs(-1), 30)
+assert_eq("negative index -len is the first item", xs(-3), 10)
+xs(-1) = 99
+assert_eq("negative index assignment", xs(2), 99)
+
+var oob = (){ :: xs(3) }
+assert_eq("out of range is a catchable error", oob() catch (e){ :: e }, "list index 3 out of range (length 3)")
+
+
+print("─── string indexing and slicing ─────────────────────────────────────────")
+
+var s = "hello"
+assert_eq("string index", s(1), "e")
+assert_eq("negative string index", s(-1), "o")
+assert_eq("string slice", s(1:3), "el")
+assert_eq("open-ended string slice", s(2:), "llo")
+assert_eq("negative slice start", s(-3:), "llo")
+assert_eq("slice past the end is clamped", s(3:99), "lo")
+assert_eq("empty slice when start > stop", s(4:2), "")
+
+var ys = {1, 2, 3, 4, 5}
+assert_eq("list slice", join(ys(1:3), ","), "2,3")
+assert_eq("list slice negative stop", join(ys(:-2), ","), "1,2,3")
+assert_eq("list slice clamped", len(ys(-99:99)), 5)
+
+
+print("─── filter ──────────────────────────────────────────────────────────────")
+
+var evens = filter({1, 2, 3, 4, 5, 6}, (x){ :: x % 2 == 0 })
+assert_eq("filter a list", join(evens, ","), "2,4,6")
+
+var scores = {ann: 90, bob: 40, cy: 75}
+var high = filter(scores, (v){ :: v >= 75 })
+assert_eq("filter a map by value", join(sort(high), ","), "ann,cy")
+
+assert_eq("filter keeps truthy results", len(filter({0, 1, "", "a", none}, (x){ :: x })), 2)
+
+
+print("─── sort ────────────────────────────────────────────────────────────────")
+
+var nums = {3, 1, 2}
+assert_eq("sort numbers", join(sort(nums), ","), "1,2,3")
+assert_eq("sort does not modify its input", join(nums, ","), "3,1,2")
+assert_eq("sort reverse", join(sort(nums, reverse=true), ","), "3,2,1")
+assert_eq("sort strings", join(sort({"pear", "apple", "fig"}), ","), "apple,fig,pear")
+
+var words = {"ccc", "a", "bb", "dd"}
+assert_eq("sort with key", join(sort(words, (w){ :: len(w) }), ","), "a,bb,dd,ccc")
+assert_eq("sort is stable", join(sort(words, key=(w){ :: len(w) }, reverse=true), ","), "ccc,bb,dd,a")
+
+var people = {{name: "b", age: 30}, {name: "a", age: 30}, {name: "c", age: 20}}
+var by_age_name = sort(people, (p){ :: {p.age, p.name} })
+assert_eq("sort by a list key", join(map(by_age_name, (p){ :: p.name }), ""), "cab")
+
+assert_eq("sort a map gives its keys", join(sort({z: 1, a: 2}), ","), "a,z")
+
+var mixed = (){ :: sort({1, "a"}) }
+assert_eq("mixed types are a catchable error", mixed() catch (e){ :: e }, "sort(): cannot compare number with string")
+
+
+print("─── split and join ──────────────────────────────────────────────────────")
+
+assert_eq("split on whitespace", join(split("  a  b\tc\n"), "|"), "a|b|c")
+assert_eq("split on a separator keeps empty parts", join(split("a,,b", ","), "|"), "a||b")
+assert_eq("split on a multi-char separator", len(split("a--b--c", "--")), 3)
+assert_eq("split into characters", join(split("abc", ""), "|"), "a|b|c")
+assert_eq("split empty string", len(split("")), 0)
+assert_eq("join without separator", join({"a", "b"}), "ab")
+assert_eq("join converts non-strings", join({1, 2.5, true, none}, " "), "1 2.5 true none")
+
+
+print("─── bool and truthiness ─────────────────────────────────────────────────")
+
+assert_eq("bool(0)", bool(0), false)
+assert_eq("bool(\"\")", bool(""), false)
+assert_eq("bool(none)", bool(none), false)
+assert_eq("bool(false)", bool(false), false)
+assert_eq("bool(-1)", bool(-1), true)
+assert_eq("bool(\"0\")", bool("0"), true)
+assert_eq("empty list is truthy", bool(list()), true)
+assert_eq("empty map is truthy", bool({}), true)
+
+
+print("─── number formatting ───────────────────────────────────────────────────")
+
+assert_eq("integers print without a decimal point", str(3.0), "3")
+assert_eq("large integers print in full", str(123456789012), "123456789012")
+assert_eq("negative integer", str(-42), "-42")
+assert_eq("fractions round-trip", str(0.1 + 0.2), "0.30000000000000004")
+assert_eq("short fractions stay short", str(2.5), "2.5")
+assert_eq("one third", str(1 / 3), "0.3333333333333333")
+assert_eq("interpolation uses the same format", "{7 / 2}", "3.5")
+
+
+print("")
+print("═════════════════════════════════════════════════")
+print("  " + str(passed) + " passed   " + str(failed) + " failed")
+print("═════════════════════════════════════════════════")

@@ -43,6 +43,11 @@
     "keywords": {
       "patterns": [
         {
+          "comment": "for-each header: (x in xs) or (i, x in xs); 'in' is only a keyword here",
+          "match": "(?<=\\()\\s*[A-Za-z_][A-Za-z0-9_]*(?:\\s*,\\s*[A-Za-z_][A-Za-z0-9_]*)?\\s+(in)\\b",
+          "captures": { "1": { "name": "keyword.control.howlang" } }
+        },
+        {
           "name": "keyword.control.howlang",
           "match": "\\b(?:var|how|where|as|break|continue|catch)\\b"
         },

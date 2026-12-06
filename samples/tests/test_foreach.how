@@ -1,0 +1,154 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# For-each loops — (x in xs){}(), (i, x in xs){}(), (k, v in m){}()
+# ─────────────────────────────────────────────────────────────────────────────
+
+var passed = 0
+var failed = 0
+
+var assert_eq = (label, got, expected){
+    got == expected: {
+        print("  PASS  " + label),
+        passed = passed + 1
+    },
+    got != expected: {
+        print("  FAIL  " + label + "  →  got: " + str(got) + "  expected: " + str(expected)),
+        failed = failed + 1
+    }
+}
+
+
+print("─── lists ───────────────────────────────────────────────────────────────")
+
+var total = 0
+(x in {1, 2, 3, 4}){ total += x }()
+assert_eq("sum of list elements", total, 10)
+
+var idx_sum = 0
+var val_sum = 0
+(i, x in {10, 20, 30}){
+    idx_sum += i
+    val_sum += x
+}()
+assert_eq("two names on a list: index", idx_sum, 3)
+assert_eq("two names on a list: value", val_sum, 60)
+
+var empty_runs = 0
+(x in list()){ empty_runs += 1 }()
+assert_eq("empty list runs zero times", empty_runs, 0)
+
+var grow = {1, 2}
+var seen = 0
+(x in grow){
+    seen += 1
+    x < 4: push(grow, x + 2)
+}()
+assert_eq("appended items are visited", seen, 5)
+
+
+print("─── strings ─────────────────────────────────────────────────────────────")
+
+var chars = list()
+(c in "abc"){ push(chars, c) }()
+assert_eq("string yields characters", join(chars, "-"), "a-b-c")
+
+var positions = ""
+(i, c in "xy"){ positions = positions + str(i) + c }()
+assert_eq("string with index", positions, "0x1y")
+
+
+print("─── maps ────────────────────────────────────────────────────────────────")
+
+var m = {a: 1, b: 2, c: 3}
+var keys_seen = ""
+(k in m){ keys_seen = keys_seen + k }()
+assert_eq("one name on a map yields keys", keys_seen, "abc")
+
+var pairs = ""
+(k, v in m){ pairs = pairs + k + str(v) }()
+assert_eq("two names on a map yield key and value", pairs, "a1b2c3")
+
+var snap = {x: 1}
+var snap_runs = 0
+(k in snap){
+    snap_runs += 1
+    snap("y") = 2
+}()
+assert_eq("keys added during the loop are not visited", snap_runs, 1)
+
+
+print("─── instances ───────────────────────────────────────────────────────────")
+
+var Point = [x, y]{ x: x, y: y }
+var p = Point[3, 4]
+var field_sum = 0
+(k, v in p){ field_sum += v }()
+assert_eq("instance fields iterate like a map", field_sum, 7)
+
+
+print("─── break, continue, return ─────────────────────────────────────────────")
+
+var upto = 0
+(x in {1, 2, 3, 4, 5}){
+    x == 3: break
+    upto += x
+}()
+assert_eq("break stops the loop", upto, 3)
+
+var odds = 0
+(x in {1, 2, 3, 4, 5}){
+    x % 2 == 0: continue
+    odds += x
+}()
+assert_eq("continue skips an item", odds, 9)
+
+# :: inside a loop ends the loop and becomes its value; the enclosing
+# function keeps running unless it returns that value itself.
+var find_first = (xs, target){
+    var at = (i, x in xs){ x == target :: i }()
+    at == none :: -1
+    :: at
+}
+assert_eq(":: ends the loop with a value", find_first({5, 6, 7}, 6), 1)
+assert_eq("loop without :: yields none", find_first({5, 6, 7}, 9), -1)
+
+var r = (x in {1, 2, 3}){ x == 2 :: x * 100 }()
+assert_eq("loop value is the returned value", r, 200)
+
+
+print("─── scoping ─────────────────────────────────────────────────────────────")
+
+var x = "outer"
+(x in {1, 2}){ }()
+assert_eq("loop variable does not leak", x, "outer")
+
+var counter = 0
+(i = 0:3){ counter += 1 }()
+var i = "kept"
+(i = 0:2){ }()
+assert_eq("range variable does not overwrite outer", i, "kept")
+
+var nested = 0
+(a in {1, 2}){
+    (b in {10, 20}){ nested += a * b }()
+}()
+assert_eq("nested for-each", nested, 90)
+
+
+print("─── errors ──────────────────────────────────────────────────────────────")
+
+var bad = (){ (x in 5){ }() }
+var msg = bad() catch (e){ :: e }
+assert_eq("iterating a number is a catchable error", msg, "cannot iterate over a number in a for-each loop")
+
+
+print("─── parallel for-each ───────────────────────────────────────────────────")
+
+var squares = {0, 0, 0, 0}
+(i, v in {1, 2, 3, 4})^{ squares(i) = v * v }()
+assert_eq("parallel for-each writes by index", join(squares, ","), "1,4,9,16")
+
+
+print("")
+print("═════════════════════════════════════════════════")
+print("  " + str(passed) + " passed   " + str(failed) + " failed")
+print("═════════════════════════════════════════════════")

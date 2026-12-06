@@ -283,13 +283,13 @@ function runStructuralChecks(scan, document, diagnostics) {
       if (isInsideParallelLoop(tokens, i)) {
         addDiagnostic(document, diagnostics, token.line, token.col, token.endCol, "'break' is not allowed inside a parallel loop (^{}). Use 'continue' to skip an iteration.", vscode.DiagnosticSeverity.Error, 'HL106');
       } else if (!isInsideLoop(tokens, i)) {
-        addDiagnostic(document, diagnostics, token.line, token.col, token.endCol, "'break' is usually only valid inside '(:)={...}' or range loops.", vscode.DiagnosticSeverity.Warning, 'HL105');
+        addDiagnostic(document, diagnostics, token.line, token.col, token.endCol, "'break' is usually only valid inside a loop body.", vscode.DiagnosticSeverity.Warning, 'HL105');
       }
     }
 
     if (token.value === 'continue') {
       if (!isInsideLoop(tokens, i)) {
-        addDiagnostic(document, diagnostics, token.line, token.col, token.endCol, "'continue' is usually only valid inside '(:)={...}' or range loops.", vscode.DiagnosticSeverity.Warning, 'HL105');
+        addDiagnostic(document, diagnostics, token.line, token.col, token.endCol, "'continue' is usually only valid inside a loop body.", vscode.DiagnosticSeverity.Warning, 'HL105');
       }
     }
   }
@@ -360,6 +360,8 @@ function isInsideLoop(tokens, index) {
       if (bodyOpen?.type === 'open' && bodyOpen.value === '{') return true;
     }
     if (t?.type === 'open' && t.value === '(') {
+      // (x in xs){ ... } or (i, x in xs){ ... } — for-each loop
+      if (isForEachHeader(tokens, i)) return true;
       // (var=start:stop){ ... } — for-range loop
       const maybeIdent = nextMeaningful(tokens, i + 1);
       if (!maybeIdent || maybeIdent.type !== 'ident') continue;
@@ -374,6 +376,20 @@ function isInsideLoop(tokens, index) {
     }
   }
   return false;
+}
+
+/* `(x in xs)` or `(i, x in xs)` starting at the '(' at openIndex. `in` is not
+   a reserved word; it is only special in this position. */
+function isForEachHeader(tokens, openIndex) {
+  const first = nextMeaningful(tokens, openIndex + 1);
+  if (!first || first.type !== 'ident') return false;
+  let next = nextMeaningful(tokens, tokens.indexOf(first) + 1);
+  if (next && next.type === 'op' && next.value === ',') {
+    const second = nextMeaningful(tokens, tokens.indexOf(next) + 1);
+    if (!second || second.type !== 'ident') return false;
+    next = nextMeaningful(tokens, tokens.indexOf(second) + 1);
+  }
+  return !!next && next.type === 'ident' && next.value === 'in';
 }
 
 module.exports = {

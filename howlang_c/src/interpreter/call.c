@@ -6,6 +6,95 @@
  */
 #include "interpreter/runtime_internal.h"
 
+/* ── For-each loops: (x in xs){}  /  (k, v in xs){} ───────────────────────── */
+
+const char *foreach_type_name(Value *v) {
+    switch (v->type) {
+        case VT_NONE: return "none";   case VT_BOOL: return "bool";
+        case VT_NUM:  return "number"; case VT_FUNC: return "function";
+        case VT_BUILTIN: return "builtin"; case VT_CLASS: return "class";
+        case VT_MODULE: return "module"; default: return "value";
+    }
+}
+
+/* Materialise item i of a for-each iterable. Lists are read live (items
+   appended during the loop are visited, as in Python/JS); keyed collections
+   use the key snapshot taken at loop start. Returns 0 when exhausted. */
+int foreach_item(Value *it, HowMap *keyed, char **keys, int nkeys, int i,
+                 Value **key_out, Value **val_out, Signal *sig, int line) {
+    *key_out = NULL; *val_out = NULL;
+    if (keyed) {
+        if (i >= nkeys) return 0;
+        Value *cur = map_get(keyed, keys[i]);
+        *key_out = val_str(keys[i]);
+        *val_out = cur ? val_incref(cur) : val_none();
+        return 1;
+    }
+    if (it->type == VT_LIST) {
+        if (i >= it->list->len) return 0;
+        *val_out = val_incref(it->list->items[i]);
+    } else if (it->type == VT_STR) {
+        if (i >= (int)strlen(it->sval)) return 0;
+        char buf[2] = { it->sval[i], 0 };
+        *val_out = val_str(buf);
+    } else {
+        if (i >= it->tensor->shape[0]) return 0;
+        Value *iv = val_num((double)i);
+        *val_out = eval_call_val(it, &iv, NULL, 1, sig, line);
+        val_decref(iv);
+    }
+    *key_out = val_num((double)i);
+    return 1;
+}
+
+/* Validate the iterable and snapshot keys of maps/instances. */
+HowMap *foreach_prepare(Value *it, char ***keys_out, int *nkeys_out, int line) {
+    HowMap *keyed = NULL;
+    if (it->type == VT_MAP) keyed = it->map;
+    else if (it->type == VT_INSTANCE) keyed = it->inst->fields;
+    else if (it->type != VT_LIST && it->type != VT_STR && it->type != VT_TENSOR)
+        die_at(line, 0, "cannot iterate over a %s in a for-each loop", foreach_type_name(it));
+    *keys_out = NULL; *nkeys_out = 0;
+    if (keyed) {
+        *nkeys_out = keyed->len;
+        *keys_out = xmalloc(sizeof(char *) * (size_t)(keyed->len ? keyed->len : 1));
+        for (int i = 0; i < keyed->len; i++) (*keys_out)[i] = xstrdup(keyed->pairs[i].key);
+    }
+    return keyed;
+}
+
+static Value *run_foreach(HowFunc *fn, Signal *sig, int line) {
+    Value *it = eval(fn->fr_iter, fn->closure, sig);
+    if (sig->type != SIG_NONE) return it;
+    GC_ROOT_VALUE(it);
+    char **keys; int nkeys;
+    HowMap *keyed = foreach_prepare(it, &keys, &nkeys, line);
+    Env *local = env_new(fn->closure);
+    GC_ROOT_ENV(local);
+    for (int i = 0; sig->type == SIG_NONE; i++) {
+        Value *key, *val;
+        if (!foreach_item(it, keyed, keys, nkeys, i, &key, &val, sig, line)) break;
+        if (sig->type != SIG_NONE) { val_decref(key); val_decref(val); break; }
+        /* one name: elements (lists/strings/tensors) or keys (maps);
+           two names: index-or-key, then value */
+        env_set(local, fn->iter_var, (fn->val_var || keyed) ? key : val);
+        if (fn->val_var) env_set(local, fn->val_var, val);
+        val_decref(key); val_decref(val);
+        run_branches(&fn->branches, local, sig);
+        if (sig->type == SIG_BREAK) { sig->type = SIG_NONE; break; }
+        if (sig->type == SIG_NEXT)  { sig->type = SIG_NONE; continue; }
+    }
+    GC_UNROOT_ENV();
+    env_decref(local);
+    GC_UNROOT_VALUE();
+    val_decref(it);
+    for (int i = 0; i < nkeys; i++) free(keys[i]);
+    free(keys);
+    Value *r = sig->type == SIG_RETURN ? sig->retval : val_none();
+    if (sig->type == SIG_RETURN) { sig->type = SIG_NONE; sig->retval = NULL; }
+    return r;
+}
+
 /* ── Helper: traverse is_grad chain to find leaf function's param name ────── */
 
 static const char *grad_param_name(Value *primal, int i) {
@@ -288,7 +377,8 @@ Value *eval_call_val(Value *callee, Value **args, const char **arg_names, int ar
             && strcmp(callee->builtin.name, "chr")
             && strcmp(callee->builtin.name, "ord")
             && strcmp(callee->builtin.name, "read")
-            && strcmp(callee->builtin.name, "write")) {
+            && strcmp(callee->builtin.name, "write")
+            && strcmp(callee->builtin.name, "sort")) {
             for (int i = 0; i < argc; i++)
                 if (arg_names[i])
                     die_at(line, 0, "%s() got an unexpected named argument '%s'",
@@ -431,6 +521,9 @@ Value *eval_call_val(Value *callee, Value **args, const char **arg_names, int ar
         if (fn->is_forrange && fn->is_parallel) {
             return run_parallel_loop(fn, sig);
         }
+        if (fn->is_forrange && fn->fr_iter) {
+            return run_foreach(fn, sig, line);
+        }
         if (fn->is_forrange) {
             int start_v = 0;
             if (fn->fr_start) {
@@ -445,8 +538,9 @@ Value *eval_call_val(Value *callee, Value **args, const char **arg_names, int ar
             GC_ROOT_ENV(local);
             for (int _i=start_v; _i<stop_v && sig->type==SIG_NONE; _i++) {
                 Value *iv = val_num((double)_i);
-                if (!env_assign(local, fn->iter_var, iv))
-                    env_set(local, fn->iter_var, iv);
+                /* bind in the loop's own scope: never clobber an outer
+                   variable that happens to share the loop variable's name */
+                env_set(local, fn->iter_var, iv);
                 val_decref(iv);
                 run_branches(&fn->branches, local, sig);
                 if (sig->type==SIG_BREAK) { sig->type=SIG_NONE; break; }
@@ -531,8 +625,22 @@ Value *eval_call_val(Value *callee, Value **args, const char **arg_names, int ar
         if (argc!=1) die_at(line, 0, "list call requires exactly 1 argument");
         if (args[0]->type!=VT_NUM) die_at(line, 0, "list index must be a number");
         int i=(int)args[0]->nval;
-        if (i<0||i>=callee->list->len) die_at(line, 0, "list index %d out of range", i);
+        if (i < 0) i += callee->list->len;   /* xs(-1) is the last item */
+        if (i<0||i>=callee->list->len)
+            die_at(line, 0, "list index %d out of range (length %d)", (int)args[0]->nval, callee->list->len);
         return val_incref(callee->list->items[i]);
+    }
+    /* String call: s(i) → one-character string (byte index, like len/slices) */
+    if (callee->type==VT_STR) {
+        if (argc!=1) die_at(line, 0, "string call requires exactly 1 argument");
+        if (args[0]->type!=VT_NUM) die_at(line, 0, "string index must be a number");
+        int n = (int)strlen(callee->sval);
+        int i = (int)args[0]->nval;
+        if (i < 0) i += n;
+        if (i<0||i>=n)
+            die_at(line, 0, "string index %d out of range (length %d)", (int)args[0]->nval, n);
+        char buf[2] = { callee->sval[i], 0 };
+        return val_str(buf);
     }
     if (callee->type==VT_INSTANCE) {
         /* instance(key) → field */
