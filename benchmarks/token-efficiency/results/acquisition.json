@@ -1,0 +1,89 @@
+{
+  "spec": "docs/LLM_SPEC.md",
+  "spec_characters": 6631,
+  "spec_bytes": 6647,
+  "examples": 5,
+  "results": "results/v1.json",
+  "tokenizers": {
+    "cl100k_base": {
+      "spec_tokens": 2210,
+      "mean_howlang_task": 68.93333333333334,
+      "baselines": {
+        "python": {
+          "tasks": 30,
+          "howlang_tokens": 2068,
+          "baseline_tokens": 1812,
+          "mean_saving_per_task": -8.533333333333333,
+          "break_even_tasks": null
+        },
+        "javascript": {
+          "tasks": 30,
+          "howlang_tokens": 2068,
+          "baseline_tokens": 2052,
+          "mean_saving_per_task": -0.5333333333333333,
+          "break_even_tasks": null
+        }
+      }
+    },
+    "o200k_base": {
+      "spec_tokens": 2217,
+      "mean_howlang_task": 68.93333333333334,
+      "baselines": {
+        "python": {
+          "tasks": 30,
+          "howlang_tokens": 2068,
+          "baseline_tokens": 1821,
+          "mean_saving_per_task": -8.233333333333333,
+          "break_even_tasks": null
+        },
+        "javascript": {
+          "tasks": 30,
+          "howlang_tokens": 2068,
+          "baseline_tokens": 2056,
+          "mean_saving_per_task": -0.4,
+          "break_even_tasks": null
+        }
+      }
+    },
+    "hf:deepseek-ai/deepseek-coder-6.7b-instruct": {
+      "spec_tokens": 2644,
+      "mean_howlang_task": 84.13333333333334,
+      "baselines": {
+        "python": {
+          "tasks": 30,
+          "howlang_tokens": 2524,
+          "baseline_tokens": 2292,
+          "mean_saving_per_task": -7.733333333333333,
+          "break_even_tasks": null
+        },
+        "javascript": {
+          "tasks": 30,
+          "howlang_tokens": 2524,
+          "baseline_tokens": 2640,
+          "mean_saving_per_task": 3.8666666666666667,
+          "break_even_tasks": 684
+        }
+      }
+    },
+    "hf:mistralai/Mistral-7B-Instruct-v0.3": {
+      "spec_tokens": 2552,
+      "mean_howlang_task": 84.2,
+      "baselines": {
+        "python": {
+          "tasks": 30,
+          "howlang_tokens": 2526,
+          "baseline_tokens": 2292,
+          "mean_saving_per_task": -7.8,
+          "break_even_tasks": null
+        },
+        "javascript": {
+          "tasks": 30,
+          "howlang_tokens": 2526,
+          "baseline_tokens": 2609,
+          "mean_saving_per_task": 2.7666666666666666,
+          "break_even_tasks": 923
+        }
+      }
+    }
+  }
+}

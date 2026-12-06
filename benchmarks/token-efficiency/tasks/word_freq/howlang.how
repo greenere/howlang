@@ -1,0 +1,8 @@
+var word_freq = (text){
+    var counts = {}
+    (w in split(text)){
+        counts(w) == none: counts(w) = 0
+        counts(w) += 1
+    }()
+    :: counts
+}

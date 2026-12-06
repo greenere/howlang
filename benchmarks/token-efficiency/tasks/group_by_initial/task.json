@@ -1,0 +1,60 @@
+{
+  "id": "group_by_initial",
+  "family": "collections",
+  "split": "dev",
+  "entry": "group_by_initial",
+  "spec": "group_by_initial(words): map from first character to the list of non-empty words starting with it, each list in original order.",
+  "rules": [
+    "No groupby library helpers."
+  ],
+  "cases": [
+    {
+      "args": [
+        [
+          "apple",
+          "avocado",
+          "banana",
+          "blueberry",
+          "cherry"
+        ]
+      ],
+      "expected": {
+        "a": [
+          "apple",
+          "avocado"
+        ],
+        "b": [
+          "banana",
+          "blueberry"
+        ],
+        "c": [
+          "cherry"
+        ]
+      }
+    },
+    {
+      "args": [
+        []
+      ],
+      "expected": {}
+    },
+    {
+      "args": [
+        [
+          "kiwi",
+          "fig",
+          "kale"
+        ]
+      ],
+      "expected": {
+        "f": [
+          "fig"
+        ],
+        "k": [
+          "kiwi",
+          "kale"
+        ]
+      }
+    }
+  ]
+}

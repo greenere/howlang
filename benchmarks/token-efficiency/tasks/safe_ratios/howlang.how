@@ -1,0 +1,3 @@
+var safe_ratios = (pairs){
+    :: map(pairs, (p){ :: p(0) / p(1) catch (e){ :: none } })
+}

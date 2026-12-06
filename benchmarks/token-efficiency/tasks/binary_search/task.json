@@ -1,0 +1,96 @@
+{
+  "id": "binary_search",
+  "family": "algorithms",
+  "split": "dev",
+  "entry": "binary_search",
+  "spec": "binary_search(xs, target): xs is sorted ascending with distinct integers. Return the index of target, or -1 if absent. O(log n).",
+  "rules": [
+    "No library search (bisect, indexOf, etc.)."
+  ],
+  "cases": [
+    {
+      "args": [
+        [
+          1,
+          3,
+          5,
+          7,
+          9,
+          11
+        ],
+        7
+      ],
+      "expected": 3
+    },
+    {
+      "args": [
+        [
+          1,
+          3,
+          5,
+          7,
+          9,
+          11
+        ],
+        1
+      ],
+      "expected": 0
+    },
+    {
+      "args": [
+        [
+          1,
+          3,
+          5,
+          7,
+          9,
+          11
+        ],
+        11
+      ],
+      "expected": 5
+    },
+    {
+      "args": [
+        [
+          1,
+          3,
+          5,
+          7,
+          9,
+          11
+        ],
+        4
+      ],
+      "expected": -1
+    },
+    {
+      "args": [
+        [],
+        3
+      ],
+      "expected": -1
+    },
+    {
+      "args": [
+        [
+          42
+        ],
+        42
+      ],
+      "expected": 0
+    },
+    {
+      "args": [
+        [
+          -5,
+          -2,
+          0,
+          4
+        ],
+        -2
+      ],
+      "expected": 1
+    }
+  ]
+}

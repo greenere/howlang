@@ -1,0 +1,107 @@
+{
+  "id": "lru_cache",
+  "family": "composition",
+  "split": "dev",
+  "entry": "lru_run",
+  "spec": "lru_run(capacity, ops): implement a reusable least-recently-used cache abstraction (class, object or module) with get(key) and put(key, value), then drive it. capacity >= 1. ops is a list of [\"put\", key, value] or [\"get\", key]. get returns the value or null and marks the key most recent; put inserts or updates and marks most recent, evicting the least recently used key when size exceeds capacity. Return the list of get results in order.",
+  "rules": [
+    "The cache must be a separate reusable abstraction, not inlined into lru_run."
+  ],
+  "cases": [
+    {
+      "args": [
+        2,
+        [
+          [
+            "put",
+            "a",
+            1
+          ],
+          [
+            "put",
+            "b",
+            2
+          ],
+          [
+            "get",
+            "a"
+          ],
+          [
+            "put",
+            "c",
+            3
+          ],
+          [
+            "get",
+            "b"
+          ],
+          [
+            "put",
+            "a",
+            10
+          ],
+          [
+            "put",
+            "d",
+            4
+          ],
+          [
+            "get",
+            "c"
+          ],
+          [
+            "get",
+            "a"
+          ],
+          [
+            "get",
+            "d"
+          ]
+        ]
+      ],
+      "expected": [
+        1,
+        null,
+        null,
+        10,
+        4
+      ]
+    },
+    {
+      "args": [
+        1,
+        [
+          [
+            "put",
+            "x",
+            1
+          ],
+          [
+            "put",
+            "y",
+            2
+          ],
+          [
+            "get",
+            "x"
+          ],
+          [
+            "get",
+            "y"
+          ]
+        ]
+      ],
+      "expected": [
+        null,
+        2
+      ]
+    },
+    {
+      "args": [
+        3,
+        []
+      ],
+      "expected": []
+    }
+  ]
+}

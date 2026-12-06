@@ -1,0 +1,18 @@
+var dijkstra = (graph, source){
+    var dist = {(source): 0}
+    var done = {}
+    :: (:){
+        var node = none
+        (k, d in dist){
+            done(k) != none: continue
+            node == none or d < dist(node): node = k
+        }()
+        node == none :: dist
+        done(node) = true
+        (edge in graph(node)){
+            var nb = edge(0)
+            var d = dist(node) + edge(1)
+            dist(nb) == none or d < dist(nb): dist(nb) = d
+        }()
+    }()
+}

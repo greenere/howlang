@@ -1,0 +1,13 @@
+var word_freq = (text){
+    var counts = {}
+    var word = ""
+    (i=0:len(text) + 1){
+        var c = text(i:i + 1)
+        c != " " and c != "": { word += c, continue }
+        word == "": continue
+        counts(word) == none: counts(word) = 0
+        counts(word) += 1
+        word = ""
+    }()
+    :: counts
+}

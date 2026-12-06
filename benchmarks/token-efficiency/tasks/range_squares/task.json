@@ -1,0 +1,60 @@
+{
+  "id": "range_squares",
+  "family": "control_flow",
+  "split": "dev",
+  "entry": "range_squares",
+  "spec": "range_squares(a, b): list of i*i for each integer i with a <= i < b (upper bound exclusive), in increasing i. Empty when a >= b.",
+  "rules": [],
+  "cases": [
+    {
+      "args": [
+        0,
+        5
+      ],
+      "expected": [
+        0,
+        1,
+        4,
+        9,
+        16
+      ]
+    },
+    {
+      "args": [
+        3,
+        6
+      ],
+      "expected": [
+        9,
+        16,
+        25
+      ]
+    },
+    {
+      "args": [
+        -2,
+        2
+      ],
+      "expected": [
+        4,
+        1,
+        0,
+        1
+      ]
+    },
+    {
+      "args": [
+        5,
+        5
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        7,
+        3
+      ],
+      "expected": []
+    }
+  ]
+}

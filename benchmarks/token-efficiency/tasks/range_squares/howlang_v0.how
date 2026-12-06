@@ -1,0 +1,3 @@
+var range_squares = (a, b){
+    :: map(range(a, b), (i){ :: i * i })
+}

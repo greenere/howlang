@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "tokenizers": [
+    "cl100k_base",
+    "o200k_base",
+    "hf:deepseek-ai/deepseek-coder-6.7b-instruct",
+    "hf:mistralai/Mistral-7B-Instruct-v0.3"
+  ],
+  "baseline": "python",
+  "languages": {
+    "howlang": {
+      "file": "howlang.how",
+      "adapter": "adapters/show.how",
+      "run": [
+        "{repo}/howlang_c/build/howlang",
+        "{file}"
+      ]
+    },
+    "howlang_v0": {
+      "file": "howlang_v0.how",
+      "adapter": "adapters/show.how",
+      "run": [
+        "{repo}/howlang_c/build/howlang",
+        "{file}"
+      ],
+      "note": "Frozen baseline solutions written for the language before the token-efficiency changes; must keep passing (backward compatibility)."
+    },
+    "python": {
+      "file": "python.py",
+      "adapter": "adapters/show.py",
+      "run": [
+        "python3",
+        "{file}"
+      ]
+    },
+    "javascript": {
+      "file": "javascript.js",
+      "adapter": "adapters/show.js",
+      "run": [
+        "node",
+        "{file}"
+      ]
+    }
+  },
+  "families": {
+    "arithmetic": [
+      "factorial",
+      "fibonacci",
+      "gcd",
+      "is_prime",
+      "int_power"
+    ],
+    "control_flow": [
+      "range_squares",
+      "fizzbuzz",
+      "mat_mul",
+      "first_duplicate",
+      "tokenize"
+    ],
+    "collections": [
+      "word_lengths",
+      "evens",
+      "product",
+      "word_freq",
+      "group_by_initial"
+    ],
+    "algorithms": [
+      "binary_search",
+      "merge_sort",
+      "bfs",
+      "dfs",
+      "dijkstra"
+    ],
+    "structured_data": [
+      "project_fields",
+      "set_path",
+      "join_orders",
+      "flatten",
+      "category_summary"
+    ],
+    "composition": [
+      "safe_ratios",
+      "lru_cache",
+      "validate_config",
+      "build_order",
+      "moving_average"
+    ]
+  },
+  "heldout": [
+    "int_power",
+    "mat_mul",
+    "evens",
+    "word_freq",
+    "merge_sort",
+    "dfs",
+    "join_orders",
+    "flatten",
+    "validate_config",
+    "moving_average"
+  ],
+  "tasks": [
+    "factorial",
+    "fibonacci",
+    "gcd",
+    "is_prime",
+    "int_power",
+    "range_squares",
+    "fizzbuzz",
+    "mat_mul",
+    "first_duplicate",
+    "tokenize",
+    "word_lengths",
+    "evens",
+    "product",
+    "word_freq",
+    "group_by_initial",
+    "binary_search",
+    "merge_sort",
+    "bfs",
+    "dfs",
+    "dijkstra",
+    "project_fields",
+    "set_path",
+    "join_orders",
+    "flatten",
+    "category_summary",
+    "safe_ratios",
+    "lru_cache",
+    "validate_config",
+    "build_order",
+    "moving_average"
+  ]
+}

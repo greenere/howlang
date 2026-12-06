@@ -1,0 +1,42 @@
+{
+  "id": "factorial",
+  "family": "arithmetic",
+  "split": "dev",
+  "entry": "factorial",
+  "spec": "factorial(n): return n! for an integer 0 <= n <= 18.",
+  "rules": [
+    "No library factorial function."
+  ],
+  "cases": [
+    {
+      "args": [
+        0
+      ],
+      "expected": 1
+    },
+    {
+      "args": [
+        1
+      ],
+      "expected": 1
+    },
+    {
+      "args": [
+        5
+      ],
+      "expected": 120
+    },
+    {
+      "args": [
+        10
+      ],
+      "expected": 3628800
+    },
+    {
+      "args": [
+        18
+      ],
+      "expected": 6402373705728000
+    }
+  ]
+}

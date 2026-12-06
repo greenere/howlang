@@ -1,0 +1,59 @@
+# Canonical value printer for the Howlang driver. Not measured.
+# Must agree exactly with adapters/show.py.
+
+var __show_num = (x){
+    x == floor(x) :: str(x)
+    var n = floor(abs(x) * 1000000 + 0.5)
+    var ip = floor(n / 1000000)
+    var fp = n - ip * 1000000
+    var sign = ""
+    x < 0 and n > 0: sign = "-"
+    fp == 0 :: sign + str(ip)
+    var f = str(fp)
+    (:){ len(f) >= 6 :: none, f = "0" + f }()
+    (:){ f(len(f) - 1:len(f)) != "0" :: none, f = f(0:len(f) - 1) }()
+    :: sign + str(ip) + "." + f
+}
+
+var __join = (xs, sep){
+    var out = ""
+    (i=0:len(xs)){ i > 0: out += sep, out += xs(i) }()
+    :: out
+}
+
+var __sorted = (xs){
+    var out = list()
+    (i=0:len(xs)){
+        var x = xs(i)
+        var j = len(out)
+        push(out, x)
+        (:){ j == 0 :: none, out(j - 1) <= x :: none, out(j) = out(j - 1), j -= 1 }()
+        out(j) = x
+    }()
+    :: out
+}
+
+var __show = (v){
+    var t = type(v)
+    t == "none" :: "null"
+    t == "bool" :: str(v)
+    t == "number" :: __show_num(v)
+    t == "string" :: '"' + v + '"'
+    t == "list" :: "[" + __join(map(v, __show), ",") + "]"
+    t == "map" or t == "instance" :: __show_map(v)
+    :: "<" + t + ">"
+}
+
+var __show_map = (m){
+    var by_str = {}
+    var ks = keys(m)
+    (i=0:len(ks)){
+        var k = ks(i)
+        type(k) == "number": by_str(__show_num(k)) = m(k)
+        type(k) == "string": by_str(k) = m(k)
+    }()
+    var sk = __sorted(keys(by_str))
+    var parts = list()
+    (i=0:len(sk)){ push(parts, '"' + sk(i) + '":' + __show(by_str(sk(i)))) }()
+    :: '{' + __join(parts, ",") + '}'
+}

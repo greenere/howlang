@@ -1,0 +1,108 @@
+{
+  "id": "merge_sort",
+  "family": "algorithms",
+  "split": "heldout",
+  "entry": "merge_sort",
+  "spec": "merge_sort(xs): return a new list with the integers of xs in ascending order.",
+  "rules": [
+    "Implement top-down merge sort; no built-in sort."
+  ],
+  "cases": [
+    {
+      "args": [
+        [
+          5,
+          2,
+          9,
+          1,
+          5,
+          6
+        ]
+      ],
+      "expected": [
+        1,
+        2,
+        5,
+        5,
+        6,
+        9
+      ]
+    },
+    {
+      "args": [
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          1
+        ]
+      ],
+      "expected": [
+        1
+      ]
+    },
+    {
+      "args": [
+        [
+          3,
+          2,
+          1
+        ]
+      ],
+      "expected": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "args": [
+        [
+          -1,
+          -5,
+          0,
+          -5
+        ]
+      ],
+      "expected": [
+        -5,
+        -5,
+        -1,
+        0
+      ]
+    },
+    {
+      "args": [
+        [
+          10,
+          9,
+          8,
+          7,
+          6,
+          5,
+          4,
+          3,
+          2,
+          1,
+          0
+        ]
+      ],
+      "expected": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    }
+  ]
+}

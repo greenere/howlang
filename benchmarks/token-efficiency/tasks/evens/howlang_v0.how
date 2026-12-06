@@ -1,0 +1,5 @@
+var evens = (xs){
+    var out = list()
+    (i=0:len(xs)){ xs(i) % 2 == 0: push(out, xs(i)) }()
+    :: out
+}

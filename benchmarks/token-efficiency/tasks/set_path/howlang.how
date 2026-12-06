@@ -1,0 +1,9 @@
+var set_path = (obj, path, value){
+    var node = obj
+    (key in path(:-1)){
+        node(key) == none: node(key) = {}
+        node = node(key)
+    }()
+    node(path(-1)) = value
+    :: obj
+}

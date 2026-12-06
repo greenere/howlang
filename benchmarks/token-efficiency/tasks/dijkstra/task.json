@@ -1,0 +1,180 @@
+{
+  "id": "dijkstra",
+  "family": "algorithms",
+  "split": "dev",
+  "entry": "dijkstra",
+  "spec": "dijkstra(graph, source): graph maps every node name to a list of [neighbour, weight] pairs with non-negative integer weights. Return a map from each node reachable from source (including source itself) to its shortest distance.",
+  "rules": [
+    "Any correct Dijkstra variant (priority queue or O(V^2) selection)."
+  ],
+  "cases": [
+    {
+      "args": [
+        {
+          "A": [
+            [
+              "B",
+              4
+            ],
+            [
+              "C",
+              2
+            ]
+          ],
+          "B": [
+            [
+              "C",
+              5
+            ],
+            [
+              "D",
+              10
+            ]
+          ],
+          "C": [
+            [
+              "E",
+              3
+            ]
+          ],
+          "D": [
+            [
+              "F",
+              11
+            ]
+          ],
+          "E": [
+            [
+              "D",
+              4
+            ]
+          ],
+          "F": []
+        },
+        "A"
+      ],
+      "expected": {
+        "A": 0,
+        "B": 4,
+        "C": 2,
+        "D": 9,
+        "E": 5,
+        "F": 20
+      }
+    },
+    {
+      "args": [
+        {
+          "A": [
+            [
+              "B",
+              4
+            ],
+            [
+              "C",
+              2
+            ]
+          ],
+          "B": [
+            [
+              "C",
+              5
+            ],
+            [
+              "D",
+              10
+            ]
+          ],
+          "C": [
+            [
+              "E",
+              3
+            ]
+          ],
+          "D": [
+            [
+              "F",
+              11
+            ]
+          ],
+          "E": [
+            [
+              "D",
+              4
+            ]
+          ],
+          "F": []
+        },
+        "D"
+      ],
+      "expected": {
+        "D": 0,
+        "F": 11
+      }
+    },
+    {
+      "args": [
+        {
+          "s": [
+            [
+              "a",
+              1
+            ],
+            [
+              "b",
+              4
+            ]
+          ],
+          "a": [
+            [
+              "b",
+              2
+            ],
+            [
+              "c",
+              6
+            ]
+          ],
+          "b": [
+            [
+              "c",
+              3
+            ]
+          ],
+          "c": [],
+          "z": [
+            [
+              "s",
+              1
+            ]
+          ]
+        },
+        "s"
+      ],
+      "expected": {
+        "a": 1,
+        "b": 3,
+        "c": 6,
+        "s": 0
+      }
+    },
+    {
+      "args": [
+        {
+          "p": [
+            [
+              "q",
+              0
+            ]
+          ],
+          "q": []
+        },
+        "p"
+      ],
+      "expected": {
+        "p": 0,
+        "q": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "id": "word_lengths",
+  "family": "collections",
+  "split": "dev",
+  "entry": "word_lengths",
+  "spec": "word_lengths(words): list of the lengths of the given strings, in order.",
+  "rules": [],
+  "cases": [
+    {
+      "args": [
+        [
+          "a",
+          "bb",
+          "ccc"
+        ]
+      ],
+      "expected": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "args": [
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          "hello",
+          "world"
+        ]
+      ],
+      "expected": [
+        5,
+        5
+      ]
+    },
+    {
+      "args": [
+        [
+          "howlang"
+        ]
+      ],
+      "expected": [
+        7
+      ]
+    }
+  ]
+}

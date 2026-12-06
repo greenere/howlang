@@ -1,0 +1,10 @@
+var moving_average = (xs, k){
+    var out = list()
+    var total = 0
+    (i, x in xs){
+        total += x
+        i >= k: total -= xs(i - k)
+        i >= k - 1: push(out, total / k)
+    }()
+    :: out
+}

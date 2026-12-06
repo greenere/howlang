@@ -1,0 +1,14 @@
+var bfs = (graph, start){
+    var order = {start}
+    var seen = {}
+    seen(start) = true
+    var qi = 0
+    :: (:){
+        qi >= len(order) :: order
+        var nbs = graph(order(qi))
+        qi += 1
+        (i=0:len(nbs)){
+            seen(nbs(i)) == none: { seen(nbs(i)) = true, push(order, nbs(i)) }
+        }()
+    }()
+}

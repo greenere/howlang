@@ -1,0 +1,9 @@
+var int_power = (base, exp){
+    var result = 1
+    :: (:){
+        exp == 0 :: result
+        exp % 2 == 1: result *= base
+        base *= base
+        exp = floor(exp / 2)
+    }()
+}

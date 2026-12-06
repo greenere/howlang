@@ -1,0 +1,11 @@
+var binary_search = (xs, target){
+    var lo = 0
+    var hi = len(xs) - 1
+    :: (:){
+        lo > hi :: -1
+        var mid = floor((lo + hi) / 2)
+        xs(mid) == target :: mid
+        xs(mid) < target: lo = mid + 1
+        xs(mid) > target: hi = mid - 1
+    }()
+}

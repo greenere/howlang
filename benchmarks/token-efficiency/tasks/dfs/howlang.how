@@ -1,0 +1,11 @@
+var dfs = (graph, start){
+    var order = list()
+    var seen = {}
+    var visit = (node){
+        seen(node) = true
+        push(order, node)
+        (nb in graph(node)){ seen(nb) == none: visit(nb) }()
+    }
+    visit(start)
+    :: order
+}

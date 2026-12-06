@@ -1,0 +1,50 @@
+{
+  "id": "fizzbuzz",
+  "family": "control_flow",
+  "split": "dev",
+  "entry": "fizzbuzz",
+  "spec": "fizzbuzz(n): list of strings for i = 1..n inclusive: \"FizzBuzz\" if i divisible by 15, \"Fizz\" if by 3, \"Buzz\" if by 5, otherwise the decimal string of i.",
+  "rules": [],
+  "cases": [
+    {
+      "args": [
+        0
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        5
+      ],
+      "expected": [
+        "1",
+        "2",
+        "Fizz",
+        "4",
+        "Buzz"
+      ]
+    },
+    {
+      "args": [
+        15
+      ],
+      "expected": [
+        "1",
+        "2",
+        "Fizz",
+        "4",
+        "Buzz",
+        "Fizz",
+        "7",
+        "8",
+        "Fizz",
+        "Buzz",
+        "11",
+        "Fizz",
+        "13",
+        "14",
+        "FizzBuzz"
+      ]
+    }
+  ]
+}

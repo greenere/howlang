@@ -1,0 +1,76 @@
+{
+  "id": "tokenize",
+  "family": "control_flow",
+  "split": "dev",
+  "entry": "tokenize",
+  "spec": "tokenize(s): split s into tokens. Identifier = a letter or '_' followed by letters, digits or '_'. Number = a maximal run of digits. Each of + - * / ( ) = is a one-character token. Spaces separate tokens and are dropped. s contains only these characters. Return the list of token strings.",
+  "rules": [
+    "Character-by-character scanner (state machine); no regular expressions or tokenizer libraries."
+  ],
+  "cases": [
+    {
+      "args": [
+        "x1 + 42*(y - 7)"
+      ],
+      "expected": [
+        "x1",
+        "+",
+        "42",
+        "*",
+        "(",
+        "y",
+        "-",
+        "7",
+        ")"
+      ]
+    },
+    {
+      "args": [
+        ""
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        "a=b"
+      ],
+      "expected": [
+        "a",
+        "=",
+        "b"
+      ]
+    },
+    {
+      "args": [
+        "foo_bar=12+3"
+      ],
+      "expected": [
+        "foo_bar",
+        "=",
+        "12",
+        "+",
+        "3"
+      ]
+    },
+    {
+      "args": [
+        "  9  "
+      ],
+      "expected": [
+        "9"
+      ]
+    },
+    {
+      "args": [
+        "(_a1)/b2"
+      ],
+      "expected": [
+        "(",
+        "_a1",
+        ")",
+        "/",
+        "b2"
+      ]
+    }
+  ]
+}

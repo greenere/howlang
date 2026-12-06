@@ -1,0 +1,142 @@
+{
+  "id": "validate_config",
+  "family": "composition",
+  "split": "heldout",
+  "entry": "validate_config",
+  "spec": "validate_config(config, schema): schema maps field name to rules {\"type\": \"string\" | \"number\" | \"boolean\", \"required\": bool, optional \"min\": number}. For each schema field in schema order: if absent and required add \"missing:<field>\"; if present with the wrong type add \"type:<field>\" (booleans are not numbers); if a number below \"min\" add \"min:<field>\". Then add \"unknown:<field>\" for each config key not in schema, in config order. Return the list of error strings.",
+  "rules": [],
+  "cases": [
+    {
+      "args": [
+        {
+          "name": "svc",
+          "port": 8080,
+          "debug": false
+        },
+        {
+          "name": {
+            "type": "string",
+            "required": true
+          },
+          "port": {
+            "type": "number",
+            "required": true,
+            "min": 1
+          },
+          "debug": {
+            "type": "boolean",
+            "required": false
+          },
+          "retries": {
+            "type": "number",
+            "required": false,
+            "min": 0
+          }
+        }
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        {
+          "port": 0,
+          "debug": "yes",
+          "extra": 1,
+          "retries": -1
+        },
+        {
+          "name": {
+            "type": "string",
+            "required": true
+          },
+          "port": {
+            "type": "number",
+            "required": true,
+            "min": 1
+          },
+          "debug": {
+            "type": "boolean",
+            "required": false
+          },
+          "retries": {
+            "type": "number",
+            "required": false,
+            "min": 0
+          }
+        }
+      ],
+      "expected": [
+        "missing:name",
+        "min:port",
+        "type:debug",
+        "min:retries",
+        "unknown:extra"
+      ]
+    },
+    {
+      "args": [
+        {
+          "name": 5,
+          "port": "80",
+          "verbose": true,
+          "retries": true
+        },
+        {
+          "name": {
+            "type": "string",
+            "required": true
+          },
+          "port": {
+            "type": "number",
+            "required": true,
+            "min": 1
+          },
+          "debug": {
+            "type": "boolean",
+            "required": false
+          },
+          "retries": {
+            "type": "number",
+            "required": false,
+            "min": 0
+          }
+        }
+      ],
+      "expected": [
+        "type:name",
+        "type:port",
+        "type:retries",
+        "unknown:verbose"
+      ]
+    },
+    {
+      "args": [
+        {},
+        {
+          "name": {
+            "type": "string",
+            "required": true
+          },
+          "port": {
+            "type": "number",
+            "required": true,
+            "min": 1
+          },
+          "debug": {
+            "type": "boolean",
+            "required": false
+          },
+          "retries": {
+            "type": "number",
+            "required": false,
+            "min": 0
+          }
+        }
+      ],
+      "expected": [
+        "missing:name",
+        "missing:port"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+{
+  "id": "join_orders",
+  "family": "structured_data",
+  "split": "heldout",
+  "entry": "join_orders",
+  "spec": "join_orders(users, orders): users are maps {\"id\", \"name\"}; orders are maps {\"id\", \"user_id\", \"total\"}. For each order in order sequence whose user_id matches a user id, emit {\"order\": order id, \"name\": user name, \"total\": total}. Orders with no matching user are skipped. Must be a hash join (O(n + m)).",
+  "rules": [],
+  "cases": [
+    {
+      "args": [
+        [
+          {
+            "id": 1,
+            "name": "Ann"
+          },
+          {
+            "id": 2,
+            "name": "Bo"
+          }
+        ],
+        [
+          {
+            "id": 10,
+            "user_id": 2,
+            "total": 30
+          },
+          {
+            "id": 11,
+            "user_id": 3,
+            "total": 5
+          },
+          {
+            "id": 12,
+            "user_id": 1,
+            "total": 12
+          }
+        ]
+      ],
+      "expected": [
+        {
+          "name": "Bo",
+          "order": 10,
+          "total": 30
+        },
+        {
+          "name": "Ann",
+          "order": 12,
+          "total": 12
+        }
+      ]
+    },
+    {
+      "args": [
+        [],
+        [
+          {
+            "id": 10,
+            "user_id": 2,
+            "total": 30
+          },
+          {
+            "id": 11,
+            "user_id": 3,
+            "total": 5
+          },
+          {
+            "id": 12,
+            "user_id": 1,
+            "total": 12
+          }
+        ]
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          {
+            "id": 1,
+            "name": "Ann"
+          },
+          {
+            "id": 2,
+            "name": "Bo"
+          }
+        ],
+        []
+      ],
+      "expected": []
+    }
+  ]
+}

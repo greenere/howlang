@@ -1,0 +1,8 @@
+var ratio = (a, b){
+    b == 0 !! "division by zero"
+    :: a / b
+}
+
+var safe_ratios = (pairs){
+    :: map(pairs, (p){ :: ratio(p(0), p(1)) catch (e){ :: none } })
+}

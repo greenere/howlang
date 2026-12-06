@@ -1,0 +1,120 @@
+{
+  "id": "dfs",
+  "family": "algorithms",
+  "split": "heldout",
+  "entry": "dfs",
+  "spec": "dfs(graph, start): graph maps every node name to its list of neighbour names. Return nodes in depth-first pre-order from start, exploring neighbours in listed order and skipping visited nodes. Unreachable nodes are omitted.",
+  "rules": [
+    "Recursive implementation."
+  ],
+  "cases": [
+    {
+      "args": [
+        {
+          "A": [
+            "B",
+            "C"
+          ],
+          "B": [
+            "D"
+          ],
+          "C": [
+            "D",
+            "E"
+          ],
+          "D": [
+            "F"
+          ],
+          "E": [
+            "F"
+          ],
+          "F": []
+        },
+        "A"
+      ],
+      "expected": [
+        "A",
+        "B",
+        "D",
+        "F",
+        "C",
+        "E"
+      ]
+    },
+    {
+      "args": [
+        {
+          "1": [
+            "2",
+            "3"
+          ],
+          "2": [
+            "1",
+            "4"
+          ],
+          "3": [
+            "1"
+          ],
+          "4": [
+            "2"
+          ],
+          "5": [
+            "6"
+          ],
+          "6": [
+            "5"
+          ]
+        },
+        "1"
+      ],
+      "expected": [
+        "1",
+        "2",
+        "4",
+        "3"
+      ]
+    },
+    {
+      "args": [
+        {
+          "1": [
+            "2",
+            "3"
+          ],
+          "2": [
+            "1",
+            "4"
+          ],
+          "3": [
+            "1"
+          ],
+          "4": [
+            "2"
+          ],
+          "5": [
+            "6"
+          ],
+          "6": [
+            "5"
+          ]
+        },
+        "5"
+      ],
+      "expected": [
+        "5",
+        "6"
+      ]
+    },
+    {
+      "args": [
+        {
+          "X": []
+        },
+        "X"
+      ],
+      "expected": [
+        "X"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "id": "product",
+  "family": "collections",
+  "split": "dev",
+  "entry": "product",
+  "spec": "product(xs): product of the integers in xs; 1 for an empty list.",
+  "rules": [
+    "Fold or loop; no dedicated product function (e.g. math.prod)."
+  ],
+  "cases": [
+    {
+      "args": [
+        [
+          1,
+          2,
+          3,
+          4
+        ]
+      ],
+      "expected": 24
+    },
+    {
+      "args": [
+        []
+      ],
+      "expected": 1
+    },
+    {
+      "args": [
+        [
+          5
+        ]
+      ],
+      "expected": 5
+    },
+    {
+      "args": [
+        [
+          -2,
+          3
+        ]
+      ],
+      "expected": -6
+    },
+    {
+      "args": [
+        [
+          2,
+          0,
+          9
+        ]
+      ],
+      "expected": 0
+    }
+  ]
+}

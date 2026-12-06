@@ -1,0 +1,7 @@
+var first_duplicate = (xs){
+    var seen = {}
+    :: (i=0:len(xs)){
+        seen(xs(i)) != none :: xs(i)
+        seen(xs(i)) = true
+    }()
+}

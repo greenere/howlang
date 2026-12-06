@@ -1,0 +1,10 @@
+var category_summary = (rows){
+    var out = {}
+    (i=0:len(rows)){
+        var r = rows(i)
+        out(r.category) == none: out(r.category) = {"count": 0, "total": 0}
+        out(r.category).count += 1
+        out(r.category).total += r.amount
+    }()
+    :: out
+}

@@ -1,0 +1,1 @@
+var word_lengths = (words){ :: map(words, len) }

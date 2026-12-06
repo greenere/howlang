@@ -1,0 +1,77 @@
+{
+  "id": "safe_ratios",
+  "family": "composition",
+  "split": "dev",
+  "entry": "safe_ratios",
+  "spec": "safe_ratios(pairs): pairs is a list of [a, b] integer pairs. Return a list with a / b (true division) for each pair, or null where b is 0. The division must signal b == 0 by raising/throwing an error (a built-in division error counts), and safe_ratios must recover from it with the language's error-handling mechanism; a pre-check that avoids the error is not allowed.",
+  "rules": [
+    "Use the native error mechanism (exceptions, throw/catch, or equivalent)."
+  ],
+  "cases": [
+    {
+      "args": [
+        [
+          [
+            6,
+            3
+          ],
+          [
+            1,
+            0
+          ],
+          [
+            7,
+            2
+          ]
+        ]
+      ],
+      "expected": [
+        2,
+        null,
+        3.5
+      ]
+    },
+    {
+      "args": [
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          [
+            0,
+            5
+          ],
+          [
+            5,
+            0
+          ],
+          [
+            -9,
+            3
+          ]
+        ]
+      ],
+      "expected": [
+        0,
+        null,
+        -3
+      ]
+    },
+    {
+      "args": [
+        [
+          [
+            1,
+            3
+          ]
+        ]
+      ],
+      "expected": [
+        0.333333
+      ]
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+var merge_sort = (xs){
+    len(xs) <= 1 :: xs(:)
+    var mid = floor(len(xs) / 2)
+    var left = merge_sort(xs(:mid))
+    var right = merge_sort(xs(mid:))
+    var out = list()
+    var i = 0
+    var j = 0
+    (:){
+        i >= len(left) or j >= len(right) :: none
+        left(i) <= right(j): { push(out, left(i)), i += 1, continue }
+        push(out, right(j))
+        j += 1
+    }()
+    :: out + left(i:) + right(j:)
+}

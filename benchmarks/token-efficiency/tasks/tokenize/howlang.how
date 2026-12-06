@@ -1,0 +1,18 @@
+var is_digit = (c){ :: c >= "0" and c <= "9" }
+var is_word = (c){ :: is_digit(c) or c == "_" or c >= "a" and c <= "z" or c >= "A" and c <= "Z" }
+
+var tokenize = (s){
+    var tokens = list()
+    var i = 0
+    :: (:){
+        i >= len(s) :: tokens
+        var c = s(i)
+        c == " ": { i += 1, continue }
+        var j = i + 1
+        var cls = is_word
+        is_digit(c): cls = is_digit
+        is_word(c): (:){ j >= len(s) or not cls(s(j)) :: none, j += 1 }()
+        push(tokens, s(i:j))
+        i = j
+    }()
+}

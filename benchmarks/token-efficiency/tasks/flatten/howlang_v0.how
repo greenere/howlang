@@ -1,0 +1,6 @@
+var flatten = (tree){
+    :: reduce(tree, list(), (out, x){
+        type(x) == "list" :: out + flatten(x)
+        :: out + {x}
+    })
+}

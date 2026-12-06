@@ -1,0 +1,65 @@
+{
+  "mat_mul": [
+    "for-each"
+  ],
+  "first_duplicate": [
+    "for-each"
+  ],
+  "tokenize": [
+    "string-index"
+  ],
+  "evens": [
+    "filter"
+  ],
+  "word_freq": [
+    "split",
+    "for-each"
+  ],
+  "group_by_initial": [
+    "for-each",
+    "string-index"
+  ],
+  "bfs": [
+    "for-each",
+    "computed-key"
+  ],
+  "dfs": [
+    "for-each"
+  ],
+  "dijkstra": [
+    "for-each",
+    "computed-key"
+  ],
+  "project_fields": [
+    "for-each"
+  ],
+  "set_path": [
+    "for-each",
+    "negative-index"
+  ],
+  "join_orders": [
+    "for-each",
+    "bare-keys"
+  ],
+  "category_summary": [
+    "for-each",
+    "bare-keys"
+  ],
+  "safe_ratios": [
+    "catchable-runtime-errors"
+  ],
+  "lru_cache": [
+    "for-each",
+    "class-map-field"
+  ],
+  "validate_config": [
+    "for-each",
+    "bare-keys"
+  ],
+  "build_order": [
+    "for-each"
+  ],
+  "moving_average": [
+    "for-each"
+  ]
+}

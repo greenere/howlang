@@ -1,0 +1,8 @@
+var fizzbuzz = (n){
+    :: map(range(1, n + 1), (i){
+        i % 15 == 0 :: "FizzBuzz"
+        i % 3 == 0 :: "Fizz"
+        i % 5 == 0 :: "Buzz"
+        :: str(i)
+    })
+}

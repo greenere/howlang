@@ -1,0 +1,64 @@
+{
+  "id": "category_summary",
+  "family": "structured_data",
+  "split": "dev",
+  "entry": "category_summary",
+  "spec": "category_summary(rows): rows are maps {\"category\": string, \"amount\": number}. Return a map from category to {\"count\": number of rows, \"total\": sum of amounts}.",
+  "rules": [],
+  "cases": [
+    {
+      "args": [
+        [
+          {
+            "category": "food",
+            "amount": 12
+          },
+          {
+            "category": "tech",
+            "amount": 300
+          },
+          {
+            "category": "food",
+            "amount": 8
+          }
+        ]
+      ],
+      "expected": {
+        "food": {
+          "count": 2,
+          "total": 20
+        },
+        "tech": {
+          "count": 1,
+          "total": 300
+        }
+      }
+    },
+    {
+      "args": [
+        []
+      ],
+      "expected": {}
+    },
+    {
+      "args": [
+        [
+          {
+            "category": "x",
+            "amount": 0.5
+          },
+          {
+            "category": "x",
+            "amount": 0.25
+          }
+        ]
+      ],
+      "expected": {
+        "x": {
+          "count": 2,
+          "total": 0.75
+        }
+      }
+    }
+  ]
+}

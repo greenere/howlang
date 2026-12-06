@@ -1,0 +1,13 @@
+var type_names = {string: "string", number: "number", bool: "boolean"}
+
+var validate_config = (config, schema){
+    var errors = list()
+    (f, rule in schema){
+        not has_key(config, f): { rule.required: push(errors, "missing:{f}"), continue }
+        var v = config(f)
+        type_names(type(v)) != rule.type: { push(errors, "type:{f}"), continue }
+        rule("min") != none and v < rule("min"): push(errors, "min:{f}")
+    }()
+    (k in config){ not has_key(schema, k): push(errors, "unknown:" + k) }()
+    :: errors
+}

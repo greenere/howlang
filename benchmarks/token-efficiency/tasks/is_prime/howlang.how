@@ -1,0 +1,4 @@
+var is_prime = (n){
+    n < 2 :: false
+    :: (i=2:floor(sqrt(n)) + 1){ n % i == 0 :: i }() == none
+}

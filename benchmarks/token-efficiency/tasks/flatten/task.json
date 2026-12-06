@@ -1,0 +1,81 @@
+{
+  "id": "flatten",
+  "family": "structured_data",
+  "split": "heldout",
+  "entry": "flatten",
+  "spec": "flatten(tree): tree is a list whose elements are numbers or (recursively) lists. Return all numbers in depth-first, left-to-right order as one flat list.",
+  "rules": [
+    "No library flatten."
+  ],
+  "cases": [
+    {
+      "args": [
+        [
+          1,
+          [
+            2,
+            [
+              3,
+              4
+            ]
+          ],
+          5
+        ]
+      ],
+      "expected": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "args": [
+        []
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          [
+            []
+          ]
+        ]
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          [
+            1
+          ],
+          [
+            2,
+            [
+              3
+            ]
+          ],
+          []
+        ]
+      ],
+      "expected": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "args": [
+        [
+          7
+        ]
+      ],
+      "expected": [
+        7
+      ]
+    }
+  ]
+}

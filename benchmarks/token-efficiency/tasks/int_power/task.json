@@ -1,0 +1,68 @@
+{
+  "id": "int_power",
+  "family": "arithmetic",
+  "split": "heldout",
+  "entry": "int_power",
+  "spec": "int_power(base, exp): base**exp for an integer base and integer exp >= 0, with 0**0 = 1. Results fit in 2^53.",
+  "rules": [
+    "Exponentiation by squaring; no power operator or library power function."
+  ],
+  "cases": [
+    {
+      "args": [
+        2,
+        10
+      ],
+      "expected": 1024
+    },
+    {
+      "args": [
+        3,
+        0
+      ],
+      "expected": 1
+    },
+    {
+      "args": [
+        -2,
+        5
+      ],
+      "expected": -32
+    },
+    {
+      "args": [
+        7,
+        13
+      ],
+      "expected": 96889010407
+    },
+    {
+      "args": [
+        10,
+        15
+      ],
+      "expected": 1000000000000000
+    },
+    {
+      "args": [
+        1,
+        1000
+      ],
+      "expected": 1
+    },
+    {
+      "args": [
+        0,
+        0
+      ],
+      "expected": 1
+    },
+    {
+      "args": [
+        5,
+        1
+      ],
+      "expected": 5
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "id": "gcd",
+  "family": "arithmetic",
+  "split": "dev",
+  "entry": "gcd",
+  "spec": "gcd(a, b): greatest common divisor of non-negative integers a and b, not both zero.",
+  "rules": [
+    "Implement Euclid's algorithm; no library gcd."
+  ],
+  "cases": [
+    {
+      "args": [
+        48,
+        18
+      ],
+      "expected": 6
+    },
+    {
+      "args": [
+        17,
+        5
+      ],
+      "expected": 1
+    },
+    {
+      "args": [
+        0,
+        9
+      ],
+      "expected": 9
+    },
+    {
+      "args": [
+        9,
+        0
+      ],
+      "expected": 9
+    },
+    {
+      "args": [
+        270,
+        192
+      ],
+      "expected": 6
+    },
+    {
+      "args": [
+        1071,
+        462
+      ],
+      "expected": 21
+    }
+  ]
+}

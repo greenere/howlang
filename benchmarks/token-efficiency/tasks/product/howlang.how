@@ -1,0 +1,1 @@
+var product = (xs){ :: reduce(xs, 1, (a, b){ :: a * b }) }

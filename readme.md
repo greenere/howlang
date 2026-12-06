@@ -4,6 +4,12 @@ A small, expressive programming language by Haoyang Li (2022).
 This repository contains a C interpreter (`howlang_c/`) and an optional
 self-hosting meta-interpreter written in Howlang itself (`samples/how_interpreter/`).
 
+Howlang is being tuned to be cheap for LLMs to write: few tokens per program
+without giving up readability. Changes are measured, not assumed; see
+[benchmarks/token-efficiency/](benchmarks/token-efficiency/README.md) for the
+benchmark and [docs/LLM_SPEC.md](docs/LLM_SPEC.md) for the compact language
+spec to give a model.
+
 ---
 
 ## Quick Start
@@ -23,6 +29,11 @@ cmake --build build
 # Meta-interpreter REPL (Howlang interpreting Howlang)
 ./build/howlang samples/how_interpreter/how_meta.how
 ```
+
+> **Known issue:** the meta-interpreter currently does not finish even small
+> programs and can use several GB of memory. It also predates the syntax added
+> for token efficiency (for-each loops, bare map keys and so on). Use the C
+> interpreter.
 
 ---
 
@@ -45,10 +56,12 @@ var x = 0;        # Semicolons are optional
 ```
 var nums = {10, 20, 30, 40, 50}
 nums(0)       # 10
+nums(-1)      # 50          — negative indexes count from the end
 nums(1:3)     # {20, 30}   — slice [1, 3)
 nums(:2)      # {10, 20}   — slice from start
 nums(2:)      # {30, 40, 50} — slice to end
-nums(99)      # none        — out of bounds returns none
+nums(-2:)     # {40, 50}   — slice bounds may be negative, and are clamped
+nums(99)      # RuntimeError: list index 99 out of range (length 5)
 {42}          # single-element list
 len(nums)     # 5
 
@@ -59,9 +72,14 @@ len(nums)     # 5
 **Map** — any-keyed dictionary, called like a function with a dynamic key:
 
 ```
-var m = {"name": "Alice", "age": 30}
+var m = {name: "Alice", age: 30}     # a bare key is a string key: same as {"name": ...}
 m("name")        # "Alice"
 m("missing")     # none  — missing keys return none, never crash
+
+var k = "id"
+var c = {(k): 7, (k + "2"): 8}       # (expr) computes the key
+var n = {1: "one"}                    # number keys are allowed too
+var tree = {left: {}, right: {}}     # nested maps
 
 # Dynamic key write — same syntax as reading, just assign to it:
 var scores = map()
@@ -81,8 +99,22 @@ m.name = "Bob"   # update field
 var lst = {10, 20, 30}
 lst(1) = 99      # [10, 99, 30]
 lst(0) += 5      # [15, 99, 30]
-lst(9)           # none — out of bounds returns none
+lst(-1) = 0      # [15, 99, 0]
+lst(9) = 1       # RuntimeError — out of range
 ```
+
+**String** — strings are byte strings. Indexing and slicing work like lists
+and return strings:
+
+```
+var s = "hello"
+s(0)          # "h"
+s(-1)         # "o"
+s(1:3)        # "el"
+len("é")      # 2 — length, indexes and for-each count bytes
+```
+
+`map(s, fn)` is the exception: it walks a string by UTF-8 code point.
 
 **Tensor** — numeric n-dimensional array with flat storage and element-wise arithmetic:
 
@@ -188,6 +220,41 @@ my_loop()   # prints 0, 1, 2
 my_loop()   # prints 0, 1, 2 again
 ```
 
+The loop variable belongs to the loop: an outer variable with the same name
+is left unchanged.
+
+#### For-each loop: `(x in coll){ }()`
+
+Walks a list, string, map, instance or tensor directly, with no index
+arithmetic. `in` is only a keyword in this position.
+
+```
+var total = 0
+(x in {1, 2, 3}){ total += x }()          # list items
+
+(c in "abc"){ print(c) }()                 # string characters (bytes)
+
+var ages = {ann: 31, bob: 27}
+(name in ages){ print(name) }()            # one name on a map: its keys
+(name, age in ages){ print("{name}: {age}") }()   # two names: key and value
+
+(i, x in {"a", "b"}){ print("{i} {x}") }()  # two names on a list: index and item
+```
+
+Items pushed onto a list during the loop are visited, as in Python and
+JavaScript. A map's keys are read once, when the loop starts. `break`,
+`continue` and `::` work as in every other loop, and `^` makes it parallel:
+`(x in xs)^{ :: x * x }()`.
+
+`::` inside a loop ends the loop and becomes the loop's value. It does not
+return from the enclosing function; return the loop's value to do that:
+
+```
+var index_of = (xs, target){
+    :: (i, x in xs){ x == target :: i }()   # none when not found
+}
+```
+
 #### Parallel for-range: `(var=start:stop)^{ }()`
 
 Add `^` between `)` and `{` to run all iterations concurrently on a thread pool.
@@ -254,6 +321,7 @@ Field names can be bare identifiers (used as string keys) or expressions:
 var person = [name, age]{
     name: name,          # field "name" = param name
     age: age,
+    tags: {},            # any expression; each instance gets a fresh map
     greet: (phrase){
         :: print("Hi " + phrase + " I am " + name)
     }
@@ -323,12 +391,35 @@ safe_div(10, 0) catch (e){
 }
 ```
 
-#### Unhandled errors
+#### Runtime errors are catchable too
 
-If an error reaches the top level without being caught, the interpreter prints an error message and exits:
+Errors raised by the interpreter or a builtin can be caught the same way. The
+handler receives the error message as a string:
 
 ```
-[Error] Unhandled error: division by zero
+var r = 1 / 0 catch (e){ :: e }          # "division by zero"
+var v = {1, 2}(5) catch (e){ :: none }   # bad index → none
+var n = split(5) catch (e){ :: e }       # "split() requires a string"
+
+# Per-item recovery inside map()
+var ratios = map(pairs, (p){ :: p(0) / p(1) catch (e){ :: none } })
+```
+
+A value thrown with `!!` inside a callback passed to `map`, `filter`, `sort`,
+`reduce`, `par` or `time` reaches the handler unchanged. Inside a parallel loop,
+the first failing iteration's error is raised once the loop finishes; a value
+thrown there arrives as its string form.
+
+#### Unhandled errors
+
+If an error reaches the top level without being caught, the interpreter prints an error message and exits with status 1:
+
+```
+[Error] Unhandled error: boom              # from !! "boom"
+
+[RuntimeError] division by zero            # from the interpreter, with location
+  --> script.how:1
+   1 | var x = 1 / 0
 ```
 
 In the REPL, unhandled errors print the message and return to the prompt, preserving all state.
@@ -367,6 +458,13 @@ The `where` directive and path imports work with both relative and absolute path
 
 String concatenation uses `+` (auto-coerces either side to string).
 
+`/` and `%` raise `division by zero` / `modulo by zero` when the right side is
+0. `%` keeps the sign of the left side, as in C and JavaScript: `-7 % 3` is
+`-1`.
+
+**Truthiness:** `none`, `false`, `0` and `""` are false. Everything else is
+true, including empty lists and maps; use `len(xs) == 0` to test for empty.
+
 ---
 
 ## Built-in Functions
@@ -376,11 +474,15 @@ String concatenation uses `+` (auto-coerces either side to string).
 | `print(x, ..., newline=false)` | Print one or more values; named args support `newline` and `end` |
 | `len(x)`                | Length of list, map, string, or first tensor dimension   |
 | `range(n)`              | List `[0..n-1]`; also `range(a,b)`, `range(a,b,step)`   |
-| `str(x)`                | Convert to string                                        |
+| `str(x)`                | Convert to string; whole numbers print without a decimal point (`3`), others as the shortest exact form (`0.1 + 0.2` → `0.30000000000000004`) |
 | `num(x)`                | Convert to number                                        |
 | `chr(n)`                | Unicode code point to single-character string            |
 | `ord(s)`                | Single-character string to Unicode code point            |
-| `bool(x)`               | Convert to bool                                          |
+| `bool(x)`               | Convert to bool using the truthiness rules under Operators |
+| `filter(coll, fn)`      | List of the items where `fn(item)` is truthy; on a map, a map of the entries whose value passes |
+| `sort(xs, key)`         | New ascending list; stable; `xs` is unchanged. `key` is optional; named `key=` and `reverse=true` also work. A key may return a list to sort by several fields. Sorting a map sorts its keys |
+| `split(s, sep)`         | Split on every `sep`, keeping empty parts; with no `sep`, split on runs of whitespace; `sep = ""` gives single characters |
+| `join(xs, sep)`         | Join items into one string (`sep` defaults to `""`); non-strings are converted as by `str` |
 | `type(x)`               | Type name as string                                      |
 | `list()`                | Create an empty mutable list                             |
 | `map()`                 | Create an empty mutable map                              |
@@ -553,6 +655,9 @@ AD for omitted numeric parameters.
 | `(:)= { ... }` | Same but auto-executes; `break` exits without return |
 | `(i=a:b){ ... }()` | For-range loop; `::` exits immediately with a value |
 | `(i=a:b)^{ ... }()` | Parallel for-range; iterations run concurrently, results collected in order |
+| `(x in xs){ ... }()` | For-each over a list, string, map, instance or tensor |
+| `(k, v in xs){ ... }()` | For-each with index (or key) and value |
+| `(x in xs)^{ ... }()` | Parallel for-each |
 
 ### Branch firing rules
 
@@ -647,6 +752,12 @@ Hint: this usually means a missing ')' earlier, or a trailing comma.
 | `expected N args but got M` | Wrong number of arguments to a function |
 | `assignment to undeclared variable 'x'` | Assigned without `var x = ...` first |
 | `cannot write to outer variable 'x' in a parallel loop` | Tried to mutate an outer variable inside `^{ }` — use `::` to return results instead |
+| `list index 5 out of range (length 3)` | Read or wrote past either end of a list |
+| `division by zero` / `modulo by zero` | Right side of `/`, `%`, `/=` or `%=` is 0 |
+| `cannot iterate over a number in a for-each loop` | `(x in v)` where `v` is not a list, string, map, instance or tensor |
+| `sort(): cannot compare number with string` | `sort` got items (or keys) of mixed types |
+
+All of these can be caught with `catch`; the handler receives the message.
 
 ---
 
@@ -705,24 +816,21 @@ howlang/
 ## Running the Tests
 
 ```bash
-cd howlang_c
-cmake -S . -B build && cmake --build build
-./build/howlang --check ../samples/tests/test_all.how
-cd ..
-HOW=./howlang_c/build/howlang
+cmake -S howlang_c -B howlang_c/build && cmake --build howlang_c/build
 
-$HOW samples/tests/test_all.how          # 54/54 passed
-$HOW samples/tests/test_loops.how        # 41/41 passed
-$HOW samples/tests/test_parallel.how     # 132/132 passed
-$HOW samples/tests/test_grad.how         # 114/114 passed
-
-cd samples
-../howlang_c/build/howlang tests/lru_cache_test.how   # 34/34 passed
-../howlang_c/build/howlang tests/graph_test.how        # 32/32 passed
-../howlang_c/build/howlang tests/brainfuck_test.how    # 32/32 passed
-cd ..
-
-# Same core suite via the self-hosting meta-interpreter
-$HOW samples/how_interpreter/how_meta.how samples/tests/test_all.how
-# FINAL: 54/54 passed
+# Every suite, from the repository root
+for t in samples/tests/test_*.how; do ./howlang_c/build/howlang "$t"; done
 ```
+
+Each suite prints a pass/fail summary. Counts as of December 2026: `test_all`
+63, `test_loops` 41, `test_tensor` 85, `test_functional` 76, `test_try_catch`
+28, `test_catch_runtime` 24, `test_collections` 59, `test_foreach` 21,
+`test_grad` 14, `test_named_args` 14, `test_map_builtin` 12,
+`test_reduce_builtin` 8, `test_import` 11, `test_lru_cache` 34, `test_graph`
+32, `test_brainfuck` 32, and `test_parallel` ("ALL PARALLEL TESTS PASSED").
+
+Some suites write scratch files next to themselves (`test_bytes.*`,
+`test_named_args_print*`); delete them afterwards.
+
+`test_all.how` sticks to syntax the meta-interpreter understood, so that the
+two could be compared. Tests for newer syntax live in their own files.

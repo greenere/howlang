@@ -1,0 +1,1 @@
+var evens = (xs){ :: filter(xs, (x){ :: x % 2 == 0 }) }

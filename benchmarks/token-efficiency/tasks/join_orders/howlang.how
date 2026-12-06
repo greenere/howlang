@@ -1,0 +1,10 @@
+var join_orders = (users, orders){
+    var names = {}
+    (u in users){ names(u.id) = u.name }()
+    var out = list()
+    (o in orders){
+        var name = names(o.user_id)
+        name != none: push(out, {order: o.id, name: name, total: o.total})
+    }()
+    :: out
+}

@@ -1,0 +1,10 @@
+var bfs = (graph, start){
+    var order = {start}
+    var seen = {(start): true}
+    (node in order){
+        (nb in graph(node)){
+            seen(nb) == none: { seen(nb) = true, push(order, nb) }
+        }()
+    }()
+    :: order
+}

@@ -1,0 +1,26 @@
+var lru = [capacity]{
+    data: map()
+    get: (key){
+        var value = data(key)
+        value == none :: none
+        del_key(data, key)
+        data(key) = value
+        :: value
+    }
+    put: (key, value){
+        del_key(data, key)
+        data(key) = value
+        len(data) > capacity: del_key(data, keys(data)(0))
+    }
+}
+
+var lru_run = (capacity, ops){
+    var cache = lru[capacity]
+    var out = list()
+    (i=0:len(ops)){
+        var op = ops(i)
+        op(0) == "put": cache.put(op(1), op(2))
+        op(0) == "get": push(out, cache.get(op(1)))
+    }()
+    :: out
+}

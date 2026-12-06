@@ -1,0 +1,91 @@
+{
+  "id": "project_fields",
+  "family": "structured_data",
+  "split": "dev",
+  "entry": "project_fields",
+  "spec": "project_fields(records, fields): for each record (a map), return a new map containing only the keys from fields that are present in the record (a key present with a null value is kept). Preserve record order.",
+  "rules": [],
+  "cases": [
+    {
+      "args": [
+        [
+          {
+            "id": 1,
+            "name": "Ann",
+            "age": 31,
+            "city": "Oslo"
+          },
+          {
+            "id": 2,
+            "name": "Bo",
+            "city": "Rome"
+          },
+          {
+            "id": 3,
+            "age": null
+          }
+        ],
+        [
+          "id",
+          "age"
+        ]
+      ],
+      "expected": [
+        {
+          "age": 31,
+          "id": 1
+        },
+        {
+          "id": 2
+        },
+        {
+          "age": null,
+          "id": 3
+        }
+      ]
+    },
+    {
+      "args": [
+        [],
+        [
+          "x"
+        ]
+      ],
+      "expected": []
+    },
+    {
+      "args": [
+        [
+          {
+            "a": 1
+          }
+        ],
+        []
+      ],
+      "expected": [
+        {}
+      ]
+    },
+    {
+      "args": [
+        [
+          {
+            "a": 1,
+            "b": 2
+          }
+        ],
+        [
+          "b",
+          "a",
+          "c"
+        ]
+      ],
+      "expected": [
+        {
+          "a": 1,
+          "b": 2
+        }
+      ]
+    }
+  ]
+}

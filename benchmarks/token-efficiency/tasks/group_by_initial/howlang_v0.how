@@ -1,0 +1,9 @@
+var group_by_initial = (words){
+    var groups = {}
+    (i=0:len(words)){
+        var k = words(i)(0:1)
+        groups(k) == none: groups(k) = list()
+        push(groups(k), words(i))
+    }()
+    :: groups
+}

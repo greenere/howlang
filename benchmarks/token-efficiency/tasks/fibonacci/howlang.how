@@ -1,0 +1,6 @@
+var fibonacci = (n){
+    var a = 0
+    var b = 1
+    (i=0:n){ var t = a + b, a = b, b = t }()
+    :: a
+}

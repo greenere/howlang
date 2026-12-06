@@ -1,0 +1,9 @@
+var mat_mul = (a, b){
+    :: map(a, (row){
+        :: map(range(len(b(0))), (j){
+            var s = 0
+            (k, x in row){ s += x * b(k)(j) }()
+            :: s
+        })
+    })
+}

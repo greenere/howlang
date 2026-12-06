@@ -1,0 +1,48 @@
+{
+  "id": "fibonacci",
+  "family": "arithmetic",
+  "split": "dev",
+  "entry": "fibonacci",
+  "spec": "fibonacci(n): return F(n) with F(0)=0, F(1)=1, for 0 <= n <= 70. Must run in O(n) time.",
+  "rules": [
+    "No memoisation decorators or closed-form formula."
+  ],
+  "cases": [
+    {
+      "args": [
+        0
+      ],
+      "expected": 0
+    },
+    {
+      "args": [
+        1
+      ],
+      "expected": 1
+    },
+    {
+      "args": [
+        2
+      ],
+      "expected": 1
+    },
+    {
+      "args": [
+        10
+      ],
+      "expected": 55
+    },
+    {
+      "args": [
+        50
+      ],
+      "expected": 12586269025
+    },
+    {
+      "args": [
+        70
+      ],
+      "expected": 190392490709135
+    }
+  ]
+}

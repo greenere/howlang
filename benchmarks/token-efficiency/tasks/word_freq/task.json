@@ -1,0 +1,46 @@
+{
+  "id": "word_freq",
+  "family": "collections",
+  "split": "heldout",
+  "entry": "word_freq",
+  "spec": "word_freq(text): text is zero or more lowercase words separated by single spaces (no leading/trailing spaces). Return a map from each word to its number of occurrences. \"\" gives an empty map.",
+  "rules": [
+    "No Counter-style counting library."
+  ],
+  "cases": [
+    {
+      "args": [
+        "the cat the hat"
+      ],
+      "expected": {
+        "cat": 1,
+        "hat": 1,
+        "the": 2
+      }
+    },
+    {
+      "args": [
+        ""
+      ],
+      "expected": {}
+    },
+    {
+      "args": [
+        "a a a"
+      ],
+      "expected": {
+        "a": 3
+      }
+    },
+    {
+      "args": [
+        "one two three two three three"
+      ],
+      "expected": {
+        "one": 1,
+        "three": 3,
+        "two": 2
+      }
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "id": "set_path",
+  "family": "structured_data",
+  "split": "dev",
+  "entry": "set_path",
+  "spec": "set_path(obj, path, value): path is a non-empty list of keys. Walk obj along path, creating an empty map for each missing intermediate key (existing intermediates are maps), set the final key to value, and return obj. Mutating obj is allowed.",
+  "rules": [],
+  "cases": [
+    {
+      "args": [
+        {},
+        [
+          "a",
+          "b"
+        ],
+        1
+      ],
+      "expected": {
+        "a": {
+          "b": 1
+        }
+      }
+    },
+    {
+      "args": [
+        {
+          "a": {
+            "x": 0
+          }
+        },
+        [
+          "a",
+          "y"
+        ],
+        2
+      ],
+      "expected": {
+        "a": {
+          "x": 0,
+          "y": 2
+        }
+      }
+    },
+    {
+      "args": [
+        {
+          "k": 1
+        },
+        [
+          "k"
+        ],
+        5
+      ],
+      "expected": {
+        "k": 5
+      }
+    },
+    {
+      "args": [
+        {
+          "a": {
+            "b": {
+              "c": 1
+            }
+          }
+        },
+        [
+          "a",
+          "b",
+          "d",
+          "e"
+        ],
+        true
+      ],
+      "expected": {
+        "a": {
+          "b": {
+            "c": 1,
+            "d": {
+              "e": true
+            }
+          }
+        }
+      }
+    }
+  ]
+}

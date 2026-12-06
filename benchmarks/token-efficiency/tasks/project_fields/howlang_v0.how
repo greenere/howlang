@@ -1,0 +1,7 @@
+var project_fields = (records, fields){
+    :: map(records, (r){
+        var out = {}
+        (i=0:len(fields)){ has_key(r, fields(i)): out(fields(i)) = r(fields(i)) }()
+        :: out
+    })
+}
